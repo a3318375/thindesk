@@ -341,7 +341,7 @@ export function Sidebar(p: Props) {
       <AnimatedSidebarGroupLabel className="mb-1 flex h-8 shrink-0 items-start gap-1 px-2 text-xs font-medium normal-case tracking-normal">
         <button
           type="button"
-          className="flex-1 rounded-sm p-0 text-left"
+          className="flex flex-1 items-start self-stretch rounded-sm p-0 text-left hover:bg-transparent hover:text-foreground focus-visible:-outline-offset-2"
           aria-label={title}
           aria-expanded={sections[key] !== false}
           onClick={() => toggleSection(key)}

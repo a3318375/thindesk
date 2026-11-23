@@ -887,6 +887,8 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     });
     await page.getByRole("button", { name: "加载更早消息", exact: true }).click();
     await historyPending;
+    const reading = page.locator('[data-message-id="history-50"]');
+    const readingTop = (await reading.boundingBox()).y;
     const dbLive = new DatabaseSync(join(root, "workspace.sqlite"));
     try {
       const latest = JSON.parse(JSON.stringify(readStoredDesk(dbLive)));
@@ -902,6 +904,7 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     releaseHistory();
     await page.locator(".bubble").filter({ hasText: "历史消息 30" }).waitFor();
     assert.equal(await page.locator(".messages [data-slot=message]").count(), 42);
+    assert.ok(Math.abs((await reading.boundingBox()).y - readingTop) <= 1, "翻页时并发到达的新回复不改变阅读位置");
     await page.getByText("翻页时的新回复", { exact: true }).waitFor();
     const input = page.getByRole("textbox", { name: "消息" });
     await input.fill("/exp");
@@ -1141,6 +1144,16 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
     }
     await page.setViewportSize({ width: 1912, height: 922 });
     const views = page.getByRole("button", { name: "整理与排序", exact: true });
+    for (const name of ["项目", "最近"]) {
+      const label = page.getByRole("button", { name, exact: true });
+      await label.hover();
+      const metrics = await label.evaluate(el => ({
+        size: getComputedStyle(el).fontSize,
+        height: el.getBoundingClientRect().height,
+        background: getComputedStyle(el).backgroundColor,
+      }));
+      assert.deepEqual(metrics, { size: "12px", height: 32, background: "rgba(0, 0, 0, 0)" });
+    }
     await views.click();
     const organize = page.getByRole("menuitem", { name: "整理侧边栏", exact: true });
     assert.equal(await organize.evaluate(el => getComputedStyle(el).fontFamily.split(",")[0]), '"Geist Variable"');
@@ -1533,6 +1546,8 @@ test("刷新和重新打开长会话定位末尾，手动上翻不被内容变�
   const state = JSON.parse(JSON.stringify(readStoredDesk(db)));
   const session = state.sessions[0];
   const messages = session.messages;
+  session.workspace = root;
+  state.workspaces.push(root);
   session.messages = Array.from({ length: 50 }, (_, index) => ({
     ...messages[index % messages.length], id: "scroll-" + index,
     text: ("这是用于验证长会话定位的正文。\n\n").repeat(8),
@@ -1553,6 +1568,24 @@ test("刷新和重新打开长会话定位末尾，手动上翻不被内容变�
     assert.equal(await page.locator(".messages").evaluate(el => el.scrollTop), 0);
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByRole("treeitem", { name: session.title, exact: true }).first().click();
+    await atBottom();
+    for (const index of [30, 10]) {
+      await page.locator(".messages").evaluate(el => { el.scrollTop = 0; });
+      const anchor = page.locator(`[data-message-id="scroll-${index}"]`);
+      const top = (await anchor.boundingBox()).y;
+      await page.getByRole("button", { name: "加载更早消息", exact: true }).click();
+      await page.locator(`[data-message-id="scroll-${Math.max(0, index - 20)}"]`).waitFor();
+      await page.waitForFunction(({ index, top }) => {
+        const row = document.querySelector(`[data-message-id="scroll-${index}"]`);
+        return row && Math.abs(row.getBoundingClientRect().top - top) <= 1;
+      }, { index, top }, { timeout: 3000 });
+    }
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    await input.fill("从历史位置发送新消息");
+    await input.press("Enter");
+    await page.locator(".bubble").getByText("从历史位置发送新消息", { exact: true }).waitFor();
+    await atBottom();
+    await page.locator(".assistantMessage").last().getByText(/^测试回复/).first().waitFor();
     await atBottom();
   } finally { await page.close(); }
 });

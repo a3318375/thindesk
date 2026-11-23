@@ -3,6 +3,7 @@ import {
   AnimatedSidebarInset,
   ChatAppHeader,
   MotionButton,
+  type MessageScrollerControls,
 } from "@thindesk/ui";
 import { DocumentLinks } from "../features/panels/DocumentPreview";
 import { reconcileDesk } from "../api/reconcileDesk";
@@ -17,7 +18,7 @@ import {
 } from "../features/settings/Shortcuts";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   emptyDesk,
   PERSONAL_SESSION_ID,
@@ -53,6 +54,7 @@ import "../styles/theme.css";
 import "../styles/desk.css";
 
 function App() {
+  const messageScroller = useRef<MessageScrollerControls>(null);
   const [desk, setDesk] = useState<Desk>(emptyDesk),
     [page, setPage] = useState("会话"),
     [dialog, setDialog] = useState(""),
@@ -196,7 +198,7 @@ function App() {
     }
   }, [loaded, session, current]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const loadEarlier = async () => {
+  const loadEarlier = async (beforePrepend: () => void) => {
     if (!current || historyLoading || !current.messages.length) return;
     const id = current.id;
     const firstId = current.messages[0].id;
@@ -211,6 +213,7 @@ function App() {
     }));
     try {
       const page = await sessionRequest(id, firstId);
+      if (page.messages.length && location.hash.slice(1) === id) beforePrepend();
       setDesk((previous) => ({
         ...previous,
         sessions: previous.sessions.map((item) => {
@@ -399,8 +402,10 @@ function App() {
           const s = current
             ? d.sessions.find((x) => x.id === current.id)
             : d.sessions[0];
-          if (s && (!current || location.hash.slice(1) === current.id))
+          if (s && (!current || location.hash.slice(1) === current.id)) {
+            if (current) messageScroller.current?.followLatest();
             openSession(s);
+          }
         } catch (e) {
           setError(String(e));
           throw e;
@@ -506,6 +511,7 @@ function App() {
                   <Suspense fallback={loadingThread}>
                     <Thread
                       key={current.id}
+                      scrollerControls={messageScroller}
                       headerStats={headerStats}
                       headerActions={headerActions}
                       toggleLabel={toggleLabel}

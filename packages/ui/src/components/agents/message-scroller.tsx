@@ -6,6 +6,7 @@ import {
   type Ref,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -86,7 +87,13 @@ function getMessagePreview(
   };
 }
 
+export interface MessageScrollerControls {
+  followLatest: (behavior?: ScrollBehavior) => void;
+  pauseFollowing: () => void;
+}
+
 export interface MessageScrollerProps extends ComponentPropsWithRef<"div"> {
+  controlsRef?: Ref<MessageScrollerControls>;
   /** Keep streamed output pinned while the reader remains near the end. */
   followOutput?: boolean;
   /** Distance from the end that still counts as following the output. */
@@ -132,6 +139,7 @@ export function MessageScroller({
   contentClassName,
   railClassName,
   viewportRef: externalViewportRef,
+  controlsRef,
   viewportProps,
   contentProps,
   className,
@@ -318,6 +326,16 @@ export function MessageScroller({
       programmaticScrollRef.current = false;
     }, behavior === "smooth" ? 320 : 0);
   }, []);
+
+  useImperativeHandle(controlsRef, () => ({
+    followLatest(behavior = "auto") {
+      setFollowing(true);
+      scrollToEnd(behavior);
+    },
+    pauseFollowing() {
+      setFollowing(false);
+    },
+  }), [setFollowing, scrollToEnd]);
 
   const handleScroll = useCallback(() => {
     const viewport = viewportRef.current;

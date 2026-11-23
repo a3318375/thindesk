@@ -3,6 +3,7 @@ import {
   MessageScroller,
   ChatAppHeader,
   MotionButton,
+  type MessageScrollerControls,
 } from "@thindesk/ui";
 import { PERSONAL_SESSION_ID } from "../../../../shared/workspace";
 import "./conversation.css";
@@ -18,6 +19,7 @@ import { Icon } from "../../components/Icon";
 import { TranscriptMessage } from "./TranscriptMessage";
 
 type Props = {
+  scrollerControls: React.RefObject<MessageScrollerControls | null>;
   headerActions: React.ReactNode;
   headerStats: React.ReactNode;
   toggleLabel: string;
@@ -26,7 +28,7 @@ type Props = {
     message: string,
     action: "retry-turn" | "continue-turn",
   ) => Promise<void>;
-  loadEarlier: () => Promise<void>;
+  loadEarlier: (beforePrepend: () => void) => Promise<void>;
   historyLoading: boolean;
   codeViews: boolean;
   stepDisplay: string;
@@ -37,6 +39,7 @@ type Props = {
   answer: (id: string, approved: boolean) => void;
 };
 export function Thread({
+  scrollerControls,
   headerActions,
   headerStats,
   toggleLabel,
@@ -58,24 +61,39 @@ export function Thread({
   const [pinned, setPinned] = useState(true);
   const tab = codeViews ? selected : "对话";
   const scroll = useRef<HTMLElement>(null);
-  const olderAnchor = useRef<{
-    height: number;
-    top: number;
-    first: string;
-  } | null>(null);
+  const prependObserver = useRef<MutationObserver | null>(null);
+  useLayoutEffect(() => () => prependObserver.current?.disconnect(), []);
+
+  function preserveReadingPosition() {
+    prependObserver.current?.disconnect();
+    const viewport = scroll.current;
+    if (!viewport) return;
+    // The reader may have returned to the latest message while the page was loading.
+    if (viewport.scrollTop > 0 && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1) return;
+    const bounds = viewport.getBoundingClientRect();
+    const rows = viewport.querySelectorAll<HTMLElement>("[data-message-id]");
+    const anchor = Array.from(rows).find(row => row.getBoundingClientRect().bottom > bounds.top);
+    if (!anchor || anchor.getBoundingClientRect().top >= bounds.bottom) return;
+    const selector = `[data-message-id="${CSS.escape(anchor.dataset.messageId!)}"]`;
+    const offset = anchor.getBoundingClientRect().top - bounds.top;
+    const first = rows[0].dataset.messageId;
+    scrollerControls.current?.pauseFollowing();
+    // The external runtime can render its message rows after the session state commits.
+    const observer = new MutationObserver(() => {
+      if (viewport.querySelector<HTMLElement>("[data-message-id]")?.dataset.messageId === first) return;
+      const row = viewport.querySelector<HTMLElement>(selector);
+      if (!row) return;
+      viewport.scrollTop += row.getBoundingClientRect().top - viewport.getBoundingClientRect().top - offset;
+      observer.disconnect();
+    });
+    observer.observe(viewport, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-message-id"] });
+    prependObserver.current = observer;
+  }
   const positions = useMemo(
     () =>
       new Map(session.messages.map((message, index) => [message.id, index])),
     [session.messages],
   );
-  useLayoutEffect(() => {
-    const anchor = olderAnchor.current;
-    if (anchor && scroll.current && session.messages[0]?.id !== anchor.first) {
-      scroll.current.scrollTop =
-        anchor.top + scroll.current.scrollHeight - anchor.height;
-      olderAnchor.current = null;
-    }
-  }, [session.messages]);
   const lastUser = session.messages.findLastIndex((m) => m.role === "user");
   const lastReply = session.messages.findLastIndex(
     (m) => m.role === "assistant" && m.text,
@@ -165,30 +183,23 @@ export function Thread({
       />
       <MessageScroller
         viewportRef={scroll}
+        controlsRef={scrollerControls}
         navigation="rail"
         className="min-h-0 flex-1"
         label="对话记录"
         navigationLabel="跳转到消息"
         busy={session.running}
-        viewportClassName="messages px-3 py-5 sm:px-5"
+        viewportClassName="messages px-3 py-5 sm:px-5 [overflow-anchor:auto]"
         contentClassName="mx-auto min-h-full w-full max-w-3xl"
         contentProps={{ "aria-live": session.running ? "off" : "polite" }}
         onFollowChange={setPinned}
         smooth={false}
       >
         {!!session.messageOffset && (
-          <div className="historyLoader">
+          <div className="historyLoader [overflow-anchor:none]">
             <Button
               disabled={historyLoading}
-              onClick={() => {
-                if (scroll.current)
-                  olderAnchor.current = {
-                    height: scroll.current.scrollHeight,
-                    top: scroll.current.scrollTop,
-                    first: session.messages[0].id,
-                  };
-                void loadEarlier();
-              }}
+              onClick={() => void loadEarlier(preserveReadingPosition)}
             >
               {historyLoading ? "正在加载更早消息…" : "加载更早消息"}
             </Button>
@@ -283,17 +294,9 @@ export function Thread({
           <div className="chatScrollAnchor">
             <Button
               aria-label="回到最新消息"
-              onClick={() => {
-                if (scroll.current)
-                  scroll.current.scrollTo({
-                    top: scroll.current.scrollHeight,
-                    behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                      .matches
-                      ? "instant"
-                      : "smooth",
-                  });
-                setPinned(true);
-              }}
+              onClick={() => scrollerControls.current?.followLatest(
+                matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+              )}
             >
               <ArrowDown size={14} />
               回到最新

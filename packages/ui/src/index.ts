@@ -17,7 +17,7 @@ export {
   MessageBubble,
   MessageBubbleContent,
 } from "./components/agents/message-bubble";
-export { MessageScroller } from "./components/agents/message-scroller";
+export { MessageScroller, type MessageScrollerControls } from "./components/agents/message-scroller";
 export {
   ApprovalCard,
   type ApprovalCardAnswers,
