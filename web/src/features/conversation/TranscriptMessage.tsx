@@ -1,5 +1,6 @@
 import {
   MotionButton,
+  ToolApproval,
   Message as ChatMessage,
   MessageAvatar,
   MessageContent,
@@ -15,7 +16,6 @@ import { AgentRequests } from "./AgentRequests";
 import { Check, CircleAlert } from "lucide-react";
 import { copyText } from "../../components/clipboard";
 import { MessagePrimitive } from "@assistant-ui/react";
-import { Button } from "../../components/ui";
 import { useState } from "react";
 import { AssistantMarkdown } from "./MessageMarkdown";
 import { StoredAttachments } from "./StoredAttachments";
@@ -135,7 +135,7 @@ export function TranscriptMessage({
     m.hasCommand ||
     m.activity?.length
   );
-  if (trajectory && !hasSteps && !m.approval) return null;
+  if (trajectory && !hasSteps && !m.approval && !m.requests?.length) return null;
   return (
     <MessagePrimitive.Root asChild>
       <ChatMessage
@@ -331,35 +331,14 @@ export function TranscriptMessage({
               </div>
             )}
           {m.approval && (
-            <div className="approval">
-              <strong>
-                {tr(
-                  m.approval === "pending"
-                    ? "等待审批"
-                    : m.approval === "approved"
-                      ? "已批准"
-                      : "已拒绝",
-                )}
-              </strong>
-              {m.approval === "pending" && (
-                <div>
-                  <Button
-                    variant="default"
-                    className="outline"
-                    onClick={() => answer(m.id, false)}
-                  >
-                    {tr("拒绝")}
-                  </Button>{" "}
-                  <Button
-                    variant="primary"
-                    className="primary"
-                    onClick={() => answer(m.id, true)}
-                  >
-                    {tr("允许一次")}
-                  </Button>
-                </div>
-              )}
-            </div>
+            <ToolApproval
+              tool={tr("操作授权")}
+              title={tr("操作授权")}
+              status={m.approval === "pending" ? "pending" : m.approval === "approved" ? "approved" : "denied"}
+              labels={{ allowOnce: tr("允许本次"), deny: tr("拒绝"), pending: tr("等待审批"), approved: tr("已批准"), denied: tr("已拒绝") }}
+              onApprove={() => answer(m.id, true)}
+              onDeny={() => answer(m.id, false)}
+            />
           )}
         </MessageContent>
       </ChatMessage>

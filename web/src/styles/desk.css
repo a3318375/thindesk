@@ -38,7 +38,7 @@ html {
     cursor: pointer;
     background: transparent;
   }
-  :where(button:not(.ui-button)):hover {
+  :where(button:not(.ui-button, .agentRequest *, [data-slot="image-generation"] *)):hover {
     background: var(--hover);
   }
   button:disabled {
@@ -78,7 +78,7 @@ html {
   }
 }
 input:where(:not([data-composer] *, .agentRequest *)),
-textarea:where(:not([data-composer] *)),
+textarea:where(:not([data-composer] *, .agentRequest *)),
 select {
   border: 1px solid var(--line);
   background: var(--bg);
@@ -701,11 +701,6 @@ main {
     max-width: none;
     z-index: 3;
   }
-}
-.approval {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .settingsGrid > nav button span {

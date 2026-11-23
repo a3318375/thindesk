@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { ChatImage } from "./ChatImage";
 import { Download, X } from "lucide-react";
 import type { Message } from "../../../../shared/workspace";
 import { MessageAttachments } from "../../components/assistant-ui/elements/message-attachment";
@@ -12,62 +13,40 @@ export function StoredAttachments({
 }: {
   attachments: NonNullable<Message["attachments"]>;
 }) {
-  const holder = useRef<HTMLDivElement>(null);
-  const [urls, setUrls] = useState<Record<string, string>>({});
   const [selected, select] = useState<File>();
   const files = attachments.filter(
     (file): file is File => typeof file !== "string",
   );
-  const key = files.map((file) => file.id).join("/");
-  useEffect(() => {
-    const controller = new AbortController(),
-      sources: string[] = [];
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      for (const file of files.filter((file) =>
-        /\.(png|jpe?g|gif|webp)$/i.test(file.name),
-      )) {
-        void fetch("/api/files/" + file.id, { signal: controller.signal })
-          .then(async (response) => {
-            if (!response.ok) return;
-            const type = file.name
-              .split(".")
-              .pop()!
-              .toLowerCase()
-              .replace("jpg", "jpeg");
-            const blob = await response.blob();
-            if (controller.signal.aborted) return;
-            const url = URL.createObjectURL(
-              blob.slice(0, blob.size, "image/" + type),
-            );
-            sources.push(url);
-            setUrls((previous) => ({ ...previous, [file.id]: url }));
-          })
-          .catch(() => {});
-      }
-    });
-    if (holder.current) observer.observe(holder.current);
-    return () => {
-      observer.disconnect();
-      controller.abort();
-      for (const url of sources) URL.revokeObjectURL(url);
-    };
-  }, [key]);
+  const images = files.filter((file) =>
+    /\.(png|jpe?g|gif|webp)$/i.test(file.name),
+  );
+  const documents = files.filter((file) => !images.includes(file));
   if (!attachments.length) return null;
   return (
-    <div className="storedAttachments" ref={holder}>
-      <MessageAttachments
-        attachments={files.map((file) => ({
-          ...file,
-          size: /\.(png|jpe?g|gif|webp)$/i.test(file.name) ? "图片" : "文件",
-          kind: /\.(png|jpe?g|gif|webp)$/i.test(file.name)
-            ? "image"
-            : "document",
-          swatch: urls[file.id] ? `url("${urls[file.id]}")` : undefined,
-        }))}
-        onOpen={(id) => select(files.find((file) => file.id === id))}
-      />
+    <div className="storedAttachments">
+      {images.map((file) => (
+        <a
+          key={file.id}
+          href={"/api/files/" + file.id}
+          aria-label={"预览 " + file.name}
+          onClick={(event) => {
+            event.preventDefault();
+            select(file);
+          }}
+        >
+          <ChatImage src={"/api/files/" + file.id} alt={file.name} />
+        </a>
+      ))}
+      {documents.length > 0 && (
+        <MessageAttachments
+          attachments={documents.map((file) => ({
+            ...file,
+            size: "文件",
+            kind: "document",
+          }))}
+          onOpen={(id) => select(documents.find((file) => file.id === id))}
+        />
+      )}
       <div className="storedDownloads">
         {files.map((file) => (
           <a

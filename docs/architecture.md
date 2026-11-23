@@ -58,7 +58,7 @@
 - `features/composer/`：输入、权限、模型、命令和逐模型思考强度；`components/assistant-ui/elements/message-queue.tsx` 采用官方 Message Queue 的编号列表和队列原语，连接持久队列的补充、取消和恢复操作。
 - `conversation/AssistantProvider.tsx`：ExternalStoreRuntime、草稿、附件、模型和队列适配。
 - `Thread.tsx`：历史分页、上下文显示、自动滚动与手动上翻。
-- `TranscriptMessage.tsx`：消息、操作、错误与恢复入口。`AgentRequests.tsx` 在折叠区外用 beUI ApprovalCard 呈现分步问题，用 ToolApproval 呈现授权，分别通过 respond 或 answer-question 提交，完成回执由服务端请求状态决定。
+- `TranscriptMessage.tsx`：消息、操作、错误与恢复入口。`AgentRequests.tsx` 在折叠区外用 beUI ApprovalCard 呈现分步问题，用 ToolApproval 和 ToolApprovalCode 呈现授权及原生命令、工作目录和权限参数，分别通过 respond 或 answer-question 提交，完成回执由服务端请求状态决定。
 - `Activity.tsx`：beUI AgentActivity 接收真实运行事件，TodoList 接收原生计划。`ToolOutput.tsx`：按需获取日志和 patch，ToolResult 展开后按输出类型使用 TerminalBlock、CodeBlock 或 FileDiff。
 - `TurnChanges.tsx`：用 assistant-ui File Tree 按目录展示本轮有原生差异的文件，文件行与标题显示累计增删，目录可折叠，位于活动折叠区外。点击文件或修改工具记录后，DiffDrawer 在右侧用 beUI FileDiff 展示原生差异，手机上占满可用宽度。同一文件的多次修改按顺序保留。文档预览与差异共用 RightDrawer。
 - `features/insights/`：摘要接口、图表、筛选、估算价格和单会话详情。

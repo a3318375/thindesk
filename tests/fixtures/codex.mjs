@@ -85,7 +85,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (params.input.some(i => i.text === "原生提问测试" || i.text === "原生审批测试")) {
       emit({ id, result });
       if (params.input.some(i => i.text === "原生审批测试"))
-        emit({ id: "approval-native", method: "item/commandExecution/requestApproval", params: { threadId, turnId, command: "npm run build", reason: "需要本次操作授权" } });
+        emit({ id: "approval-native", method: "item/commandExecution/requestApproval", params: { threadId, turnId, command: "npm run build", cwd: "/workspace/checkout", reason: "需要本次操作授权" } });
       else emit({ id: "question-native", method: "item/tool/requestUserInput", params: { threadId, turnId, questions: [
         { id: "database", question: "选择数据库", options: [{ label: "SQLite", description: "本地文件" }, { label: "PostgreSQL" }] },
         { id: "name", question: "输入项目名称", options: null },

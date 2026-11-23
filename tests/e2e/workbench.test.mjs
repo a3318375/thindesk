@@ -639,6 +639,38 @@ test("Codex 会话可中断、刷新、续聊，另一浏览器能看到回复",
   }finally{await other.close();await ctx.close();}
 });
 
+test("回复中的图片沿用 beUI 加载、就绪和失败状态，链接图片保留跳转", async () => {
+  const db = new DatabaseSync(join(root, "workspace.sqlite"));
+  let id;
+  try {
+    const state = JSON.parse(JSON.stringify(readStoredDesk(db)));
+    const session = state.sessions[0];
+    id = session.id;
+    session.messages[1].text = "图示 [![示例](./sample-image.png)](https://example.org/) 和 ![缺失](./missing-image.png)";
+    db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify(state));
+  } finally { db.close(); }
+  const page = await browser.newPage();
+  let resolveImage;
+  const decode = new Promise(resolve => { resolveImage = resolve; });
+  try {
+    await page.route("**/sample-image.png", async route => {
+      await decode;
+      await route.fulfill({ contentType: "image/png", body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+gAAAABJRU5ErkJggg==", "base64") });
+    });
+    await page.route("**/missing-image.png", route => route.fulfill({ status: 404, body: "" }));
+    await page.goto(url + "/#" + id, {waitUntil: "domcontentloaded"});
+    const image = page.locator('.assistantMessage a[href="https://example.org/"] [data-slot=image-generation]');
+    await image.locator("img").waitFor({state:"attached"});
+    assert.equal(await image.getAttribute("data-state"), "generating");
+    resolveImage();
+    await image.locator("text=图片已就绪").first().waitFor();
+    assert.equal(await image.getAttribute("data-state"), "complete");
+    await page.locator('.assistantMessage [data-slot=image-generation][data-state=error]').waitFor();
+    assert.equal(await page.locator('p [data-slot=image-generation]').count(), 0);
+  } finally { resolveImage(); await page.close(); }
+});
+
 test("粘贴截图后可只发图片，Codex 收到图片且刷新后附件保留", async () => {
   const page = await browser.newPage();
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
@@ -664,7 +696,8 @@ test("粘贴截图后可只发图片，Codex 收到图片且刷新后附件保�
     await attachment.waitFor();
     const response = await page.request.get(url + await attachment.getAttribute("href"));
     assert.deepEqual(await response.body(), Buffer.from(png, "base64"));
-    await page.locator('[data-slot="message-attachments"]').getByRole("button").click();
+    await page.locator('.storedAttachments [data-slot="image-generation"][data-state="complete"]').waitFor();
+    await page.getByRole("link", { name: "预览 截图.png" }).click();
     const preview = page.getByRole("dialog", { name: "预览 截图.png", exact: true });
     await preview.locator("img").waitFor();
     await page.waitForFunction(() => document.querySelector('[role="dialog"] img')?.naturalWidth === 1);
@@ -1691,7 +1724,7 @@ for (const live of [true, false]) test("Codex 异步选项在" + (live ? "运行
     await page.reload();
     await choice.click();
     await page.getByRole("button", { name: "提交回答" }).click();
-    await page.locator(".agentReceipt").filter({ hasText: "已回答 · 先定规范" }).waitFor();
+    await page.locator('.agentRequest [data-state="answered"]').getByText("已回答 · 先定规范", { exact: true }).waitFor();
     await page.locator(".assistantMessage .markdown").filter({ hasText: live ? "本轮补充" : "测试回复" }).waitFor();
     await page.reload();
     assert.equal(await choice.count(), 0);
@@ -1727,16 +1760,36 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生提问刷新可恢复�
       if (approved === null) {
         await request.getByRole("radio", { name: /SQLite/ }).click();
         if (agent === "codex") {
+          await request.getByRole("textbox", { name: "输入项目名称" }).waitFor();
+          await request.getByRole("button", { name: "上一题" }).click();
           await request.getByRole("button", { name: "下一题" }).click();
           await request.getByRole("textbox", { name: "输入项目名称" }).fill("ThinDesk\n工作台");
         }
         await request.getByRole("button", { name: "提交回答" }).click();
-      } else await request.getByRole("button", { name: approved ? "允许本次" : "拒绝", exact: true }).click();
+      } else {
+        if (agent === "codex") {
+          const details = request.getByRole("button", { name: "查看详情" });
+          assert.equal(await details.getAttribute("aria-expanded"), "true");
+          await request.getByText("需要本次操作授权", { exact: true }).waitFor();
+          await request.locator("dd pre").filter({hasText: "npm run build"}).waitFor();
+          await request.locator("dd").filter({hasText: "/workspace/checkout"}).waitFor();
+        }
+        await request.getByRole("button", { name: approved ? "允许本次" : "拒绝", exact: true }).click();
+      }
       await page.locator(".assistantMessage .markdown").filter({ hasText: agent === "codex" ? "收到原生回答" : "收到 Pi 回答" }).waitFor();
       const current = await (await ctx.request.get(url + "/api/sessions/" + session.id + "?view=full")).json();
       const reply = current.messages.at(-1);
       assert.equal(reply.runStatus, "complete");
       assert.equal(reply.requests[0].status, "answered");
+      if (agent === "codex" && approved !== null) {
+        await page.reload();
+        await request.getByText(approved ? "已允许操作" : "已拒绝操作", { exact: true }).waitFor();
+        const details = request.getByRole("button", { name: "查看详情" });
+        await details.click();
+        assert.equal(await details.getAttribute("aria-expanded"), "false");
+        await details.click();
+        await request.locator("dd pre").filter({hasText: "npm run build"}).waitFor();
+      }
       if (approved === null) {
         assert.match(reply.text, /SQLite/);
         if (agent === "codex") assert.equal(reply.requests[0].answers.name, "ThinDesk\n工作台");

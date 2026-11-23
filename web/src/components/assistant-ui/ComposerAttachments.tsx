@@ -1,3 +1,4 @@
+import { ChatImage } from "../../features/conversation/ChatImage";
 import {
   AttachmentPrimitive,
   ComposerPrimitive,
@@ -65,7 +66,7 @@ const AttachmentTile = memo(function AttachmentTile({
             </Button>
           </header>
           {image ? (
-            <img src={url} alt={attachment.name} />
+            <ChatImage src={url} alt={attachment.name} size="fluid" />
           ) : (
             <p>
               <FileText size={32} />

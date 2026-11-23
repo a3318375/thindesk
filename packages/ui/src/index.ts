@@ -41,7 +41,8 @@ export {
   AnimatedSidebarRail,
   AnimatedSidebarTrigger,
 } from "./components/motion/animated-sidebar";
-export { ToolApproval } from "./components/agents/tool-approval";
+export { ImageGeneration } from "./components/agents/image-generation";
+export { ToolApproval, ToolApprovalCode } from "./components/agents/tool-approval";
 export { ToolResult, ToolResultOutput } from "./components/agents/tool-result";
 export { FileDiff, type FileDiffLine } from "./components/agents/file-diff";
 export { ChatAppHeader } from "./components/agents/chat-app-header";

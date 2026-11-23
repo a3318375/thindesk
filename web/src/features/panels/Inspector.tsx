@@ -1,3 +1,4 @@
+import { ChatImage } from "../conversation/ChatImage";
 import { Button } from "../../components/ui";
 import { useText } from "../../app/locale/text";
 import { useEffect, useState } from "react";
@@ -18,36 +19,21 @@ export function FilePreview({ file }: { file: Attachment }) {
       file.name,
     );
   useEffect(() => {
-    if (!isText && !imageType) return;
+    if (!isText) return;
     const controller = new AbortController();
-    let objectUrl = "";
     async function load() {
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw Error();
-      const blob = await response.blob();
-      if (controller.signal.aborted) return;
-      if (imageType) {
-        objectUrl = URL.createObjectURL(
-          blob.slice(
-            0,
-            blob.size,
-            "image/" + (imageType === "jpg" ? "jpeg" : imageType),
-          ),
-        );
-        setContent(objectUrl);
-      } else {
-        const text = await blob.text();
-        if (!controller.signal.aborted) setContent(text);
-      }
+      const text = await response.text();
+      if (!controller.signal.aborted) setContent(text);
     }
     load().catch(() => {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => {
       controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [url, imageType, isText]);
+  }, [url, isText]);
   return (
     <section className="inspectorBody filePreview">
       <header>
@@ -56,15 +42,15 @@ export function FilePreview({ file }: { file: Attachment }) {
           下载
         </a>
       </header>
-      {failed ? (
+      {imageType ? (
+        <ChatImage src={url} alt={file.name} size="fluid" />
+      ) : failed ? (
         <p role="alert">无法预览此文件</p>
-      ) : imageType && content ? (
-        <img src={content} alt={file.name} />
       ) : isText ? (
         <pre>{content}</pre>
-      ) : !imageType ? (
+      ) : (
         <p>此文件可下载查看</p>
-      ) : null}
+      )}
     </section>
   );
 }

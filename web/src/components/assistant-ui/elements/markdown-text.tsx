@@ -1,3 +1,4 @@
+import { imageComponents } from "../../../features/conversation/ChatImage";
 import { FileLink } from "../../../features/panels/DocumentPreview";
 ("use client");
 
@@ -73,7 +74,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 
 export const MarkdownText = memo(MarkdownTextImpl);
 
-const defaultComponents = memoizeMarkdownComponents({
+const memoizedComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
     <h1
       className={cn(
@@ -129,6 +130,7 @@ const defaultComponents = memoizeMarkdownComponents({
     />
   ),
   a: FileLink,
+  img: imageComponents.img,
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(
@@ -193,3 +195,5 @@ const defaultComponents = memoizeMarkdownComponents({
     return <CodeBlock code={code} language={language} streaming={streaming} />;
   },
 });
+// The paragraph renderer needs the original Markdown node to identify image cards.
+const defaultComponents = { ...memoizedComponents, p: imageComponents.p };

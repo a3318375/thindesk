@@ -1,11 +1,70 @@
 import { useState } from "react";
-import { ApprovalCard, ToolApproval } from "@thindesk/ui";
+import { ApprovalCard, ToolApproval, ToolApprovalCode } from "@thindesk/ui";
 import { deskRequest } from "../../api/desk";
 import type { Message } from "../../../../shared/workspace";
 import type {
+  ApprovalDetails,
   AgentRequest,
   AgentResponse,
 } from "../../../../shared/interactions";
+
+// Earlier Codex workers stored reason, shell invocation and cwd in one string.
+function approvalContent(request: AgentRequest) {
+  let details = request.approvalDetails;
+  let description = request.detail;
+  if (!details && request.title === "操作授权" && description) {
+    const match =
+      /^(?:([^\n]+)\n)?((?:\/[^\s]+\/)?(?:bash|zsh|sh|dash) -[a-z]*c [^\n]+)(?:\n(\/[^\n]*))?$/.exec(
+        description,
+      );
+    if (match) {
+      details = { tool: "commandExecution", command: match[2], cwd: match[3] };
+      description = match[1];
+    }
+  }
+  const titles: Record<ApprovalDetails["tool"], string> = {
+    commandExecution: "允许运行这条命令吗？",
+    fileChange: "允许修改文件吗？",
+    permissions: "允许申请的权限吗？",
+    confirm: request.title,
+  };
+  const parameters = [];
+  if (details?.command)
+    parameters.push({
+      id: "command",
+      label: "命令",
+      value: <ToolApprovalCode code={details.command} language="bash" />,
+    });
+  if (details?.cwd)
+    parameters.push({ id: "cwd", label: "工作目录", value: details.cwd });
+  if (details?.grantRoot)
+    parameters.push({
+      id: "root",
+      label: "授权目录",
+      value: details.grantRoot,
+    });
+  if (details?.permissions)
+    parameters.push({
+      id: "permissions",
+      label: "申请权限",
+      value: <ToolApprovalCode code={details.permissions} language="json" />,
+    });
+  if (details?.network)
+    parameters.push({
+      id: "network",
+      label: "网络访问",
+      value: <ToolApprovalCode code={details.network} language="json" />,
+    });
+  return {
+    tool: details?.tool ?? request.title,
+    title: details ? titles[details.tool] : request.title,
+    description: description && (
+      <span className="whitespace-pre-wrap">{description}</span>
+    ),
+    parameters,
+    defaultOpen: parameters.length > 0,
+  };
+}
 
 function Request({
   request,
@@ -19,7 +78,7 @@ function Request({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function answer(response: AgentResponse) {
-    if (busy) return;
+    if (busy || request.status !== "pending") return;
     setBusy(true);
     setError("");
     try {
@@ -36,38 +95,34 @@ function Request({
     }
   }
   const pending = request.status === "pending";
-  if (
-    !pending &&
-    (request.kind === "question" || request.status !== "answered")
-  )
-    return (
-      <div className="agentReceipt" role="status">
-        {request.status === "answered"
-          ? "已回答"
-          : request.status === "expired"
-            ? "请求已结束"
-            : "请求已取消"}
-        {request.status === "answered" &&
-          request.questions.map(
-            (q) =>
-              !q.secret &&
-              request.answers?.[q.id] && (
-                <span key={q.id}> · {request.answers[q.id]}</span>
-              ),
-          )}
-      </div>
-    );
+  const closed = request.status === "cancelled" || request.status === "expired";
+  const status = closed
+    ? "rejected"
+    : pending
+      ? busy
+        ? "submitting"
+        : "pending"
+      : "answered";
+  const receipt = closed
+    ? request.status === "expired"
+      ? "请求已结束"
+      : "请求已取消"
+    : [
+        "已回答",
+        ...request.questions.flatMap((q) =>
+          !q.secret && request.answers?.[q.id] ? [request.answers[q.id]] : [],
+        ),
+      ].join(" · ");
   return (
     <fieldset
       className="agentRequest"
       aria-label={request.title}
-      disabled={busy || !pending}
+      disabled={request.kind === "question" && (busy || !pending)}
       aria-busy={busy && pending}
     >
       {request.kind === "approval" ? (
         <ToolApproval
-          tool={request.title}
-          title={request.detail || request.title}
+          {...approvalContent(request)}
           status={
             pending
               ? busy
@@ -83,7 +138,8 @@ function Request({
             pending: "等待授权",
             approving: "正在提交",
             approved: "已允许操作",
-            denied: "已拒绝操作",
+            denied: closed ? receipt : "已拒绝操作",
+            viewDetails: "查看详情",
           }}
           onApprove={() => void answer({ approved: true })}
           onDeny={() => void answer({ approved: false })}
@@ -98,15 +154,8 @@ function Request({
               </span>
             )
           }
-          status={
-            pending
-              ? busy
-                ? "submitting"
-                : "pending"
-              : request.approved
-                ? "approved"
-                : "rejected"
-          }
+          status={status}
+          result={pending ? undefined : receipt}
           questions={request.questions.map((q) => ({
             id: q.id,
             title: q.question,
@@ -115,7 +164,6 @@ function Request({
             options: q.options?.map((o) => ({ ...o, value: o.label })),
             allowCustom: q.allowCustom !== false || !q.options?.length,
             secret: q.secret,
-            autoAdvance: false,
             customPlaceholder: "补充回答",
           }))}
           defaultAnswers={Object.fromEntries(
@@ -132,7 +180,7 @@ function Request({
             inputRequired: "等待回答",
             submitting: "正在提交",
             approved: "已允许操作",
-            rejected: "已拒绝操作",
+            rejected: closed ? receipt : "已拒绝操作",
             answered: "已回答",
             previousQuestion: "上一题",
             nextQuestion: "下一题",

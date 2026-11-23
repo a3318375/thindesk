@@ -6,11 +6,20 @@ export type AgentQuestion = {
   allowCustom?: boolean;
   prefill?: string;
 };
+export type ApprovalDetails = {
+  tool: "commandExecution" | "fileChange" | "permissions" | "confirm";
+  command?: string;
+  cwd?: string;
+  grantRoot?: string;
+  permissions?: string;
+  network?: string;
+};
 export type AgentRequest = {
   id: string;
   kind: "question" | "approval";
   title: string;
   detail?: string;
+  approvalDetails?: ApprovalDetails;
   questions: AgentQuestion[];
   status: "pending" | "answered" | "cancelled" | "expired";
   expiresAt?: number;

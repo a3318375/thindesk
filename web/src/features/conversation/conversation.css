@@ -83,14 +83,6 @@
 .activityReasoning .aui-md p {
   margin: 0 0 8px;
 }
-.approval {
-  margin-top: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px 14px;
-  gap: 12px;
-  font-size: 14px;
-}
 @media (max-width: 550px) {
   .messages {
     padding-inline: 12px;
@@ -189,8 +181,7 @@
   max-width: 100%;
 }
 
-.agentRequest { margin: 12px 0; min-width: 0; padding: 0; border: 0; }
-.agentReceipt { color: var(--secondary-label); font-size: 13px; padding: 8px 0; }
+.agentRequest { --message-size: 1rem; margin: 12px 0; min-width: 0; padding: 0; border: 0; }
 .compactionStatus { padding: 8px 0; color: var(--secondary-label); font-size: 13px; }
 .compactionStatus[data-status=running] { animation: compaction-pulse 1.5s ease-in-out infinite; }
 .compactionStatus small { display: block; font-size: 12px; }

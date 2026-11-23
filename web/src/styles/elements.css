@@ -70,6 +70,15 @@
 }
 
 @layer base {
+  /* The official chat cards rely on Tailwind Preflight's zero margins and padding. */
+  :where(.agentRequest, [data-slot="image-generation"]) :where(*) {
+    margin: 0;
+    padding: 0;
+  }
+  :where(.agentRequest, [data-slot="image-generation"]) svg {
+    display: block;
+    vertical-align: middle;
+  }
   .aui-md :where(ul, ol) {
     padding: 0;
   }

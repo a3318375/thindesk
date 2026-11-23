@@ -16,10 +16,22 @@ export function codexInteraction(method: string, id: string, p: any): {
       q.id, { answers: response.cancelled ? [] : [response.answers?.[q.id] || ""] },
     ])) }),
   };
-  if (["item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/permissions/requestApproval"].includes(method)) return {
+  const approvalTool = {
+    "item/commandExecution/requestApproval": "commandExecution",
+    "item/fileChange/requestApproval": "fileChange",
+    "item/permissions/requestApproval": "permissions",
+  } as const;
+  if (!Object.hasOwn(approvalTool, method)) return;
+  const tool = approvalTool[method as keyof typeof approvalTool];
+  return {
     request: {
       id, kind: "approval", title: "操作授权", status: "pending", questions: [],
-      detail: [p.reason, p.command, p.cwd, p.permissions && JSON.stringify(p.permissions)].filter(Boolean).join("\n"),
+      detail: p.reason,
+      approvalDetails: {
+        tool, command: p.command, cwd: p.cwd, grantRoot: p.grantRoot,
+        permissions: JSON.stringify(p.permissions ?? p.additionalPermissions, null, 2),
+        network: JSON.stringify(p.networkApprovalContext, null, 2),
+      },
     },
     result: response => method === "item/permissions/requestApproval"
       ? { permissions: response.approved && !response.cancelled ? p.permissions : {}, scope: "turn" }
@@ -33,6 +45,7 @@ export function piInteraction(event: any): AgentRequest | undefined {
     id: String(event.id), status: "pending", title: event.title || "需要你的回答",
     kind: event.method === "confirm" ? "approval" : "question",
     detail: event.message,
+    approvalDetails: event.method === "confirm" ? { tool: "confirm" } : undefined,
     expiresAt: event.timeout ? Date.now() + event.timeout : undefined,
     questions: event.method === "confirm" ? [] : [{
       id: "value", question: event.title || "请输入",
