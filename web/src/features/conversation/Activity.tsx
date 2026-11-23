@@ -221,7 +221,7 @@ export function Activity({
       return () => clearInterval(timer);
     }
   }, [running]);
-  const entries = message.activity?.filter(entry => entry.kind !== "subagent") || [];
+  const entries = message.activity?.filter(entry => entry.kind !== "subagent" && entry.kind !== "question") || [];
   if (message.reasoning)
     entries.unshift({
       id: "legacy-reasoning",

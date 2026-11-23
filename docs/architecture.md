@@ -61,7 +61,7 @@
 - `Activity.tsx`：RunActivity 和执行时间线。`ToolOutput.tsx`：按需获取日志和 patch，复用 TerminalBlock／CodeDiff。
 - `TurnChanges.tsx`：用 assistant-ui File Tree 按目录展示本轮有原生差异的文件，文件行与标题显示累计增删，目录可折叠，位于活动折叠区外。点击文件、时间线文件标签或修改工具记录后，DiffDrawer 在右侧用 CodeDiff 展示原生差异，手机上占满可用宽度。同一文件的多次修改按顺序保留。文档预览与差异共用 RightDrawer。
 - `features/insights/`：摘要接口、图表、筛选、估算价格和单会话详情。
-- `features/panels/`：附件预览、个人助手 IM、任务配置和实验界面。`DocumentPreview.tsx` 在应用顶层提供统一文件链接处理和右侧阅读抽屉；聊天正文、过程 Markdown 共用 FileLink，抽屉内相对链接以当前文件目录解析。
+- `features/panels/`：附件预览、个人助手 IM、任务配置和实验界面。`DocumentPreview.tsx` 提供右侧文件阅读抽屉。聊天正文、执行过程和 Markdown 文件预览共用 FileLink，网页链接在新标签页打开，抽屉内的相对文件链接以当前文档目录解析。
 
 保持一份生产界面；测试数据从 API／运行器协议边界进入，不建立另一份展示页面。官方 Elements 位于 `components/assistant-ui/elements/`，共享 tokens 来自 surfaces.tsx，通用基础交互采用 Radix。
 
@@ -90,6 +90,8 @@ SQLite：`~/.local/share/thindesk/workspace.sqlite`。`desks` 的 `personal` 行
 ## 原生交互与配置
 
 ThinDesk 启动 Codex app-server 的进程参数启用 `features.multi_agent_v2`。`server/codex-subagents.ts` 将父线程的 `collabAgentToolCall` 与 `subAgentActivity` 按子线程 ID 归并到本轮 activity，区分派发状态和子线程结果。模型和强度分别保留请求值与实际值。工作台流只发卡片摘要，展开时从单条消息接口读取完整委托和结果。重新打开会话沿用同一份持久化记录。
+
+Codex 异步选择题由 agentMessage 的 delivery 和 questions 识别。选择卡随消息保存，回复与入队在同一事务提交。原轮仍在执行时可作为补充，原轮已结束时可续聊。消息卡接管对应的提问正文，已答回执仅显示选择。Codex 接受本轮补充后，清除被打断的未完成回复片段。
 
 Codex 的 requestUserInput、命令／文件／权限审批请求映射到 AgentRequest。restricted 模式采用 on-request，完全权限保持 never；显式权限申请仍由协议决定。为使默认模式可主动提问，运行器启用本机 CLI 的 features.default_mode_request_user_input。Pi 加载项目内 ask_user 扩展，转发 select／input／editor／confirm；Pi 原生并无与 Codex 完全相同的沙箱审批体系，不模拟一个。
 

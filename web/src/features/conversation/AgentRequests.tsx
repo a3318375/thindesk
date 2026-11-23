@@ -6,7 +6,7 @@ import { deskRequest } from "../../api/desk";
 import type { Message } from "../../../../shared/workspace";
 import type { AgentRequest, AgentResponse } from "../../../../shared/interactions";
 
-function Request({ request, message }: { request: AgentRequest; message: Message }) {
+function Request({ request, message, asyncQuestion = false }: { request: AgentRequest; message: Message; asyncQuestion?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function answer(response: AgentResponse) {
@@ -14,7 +14,7 @@ function Request({ request, message }: { request: AgentRequest; message: Message
     setBusy(true);
     setError("");
     try {
-      await deskRequest({ action: "respond", session: location.hash.slice(1), message: message.id, request: request.id, ...response });
+      await deskRequest({ action: asyncQuestion ? "answer-question" : "respond", session: location.hash.slice(1), message: message.id, request: request.id, ...response });
     } catch (error) {
       setBusy(false);
       setError(error instanceof Error ? error.message : "提交失败");
@@ -25,7 +25,7 @@ function Request({ request, message }: { request: AgentRequest; message: Message
     return <div className="agentReceipt" role="status">
       {request.status === "answered" ? "已回答" : request.status === "expired" ? "请求已结束" : "请求已取消"}
       {request.status === "answered" && request.questions.map(q => !q.secret && request.answers?.[q.id] &&
-        <p key={q.id}>{q.question} · {request.answers[q.id]}</p>)}
+        <span key={q.id}> · {request.answers[q.id]}</span>)}
     </div>;
   return <fieldset className="agentRequest" aria-label={request.title} disabled={busy || !pending} aria-busy={busy && pending}>
     {request.kind === "question" ? (
@@ -42,5 +42,14 @@ function Request({ request, message }: { request: AgentRequest; message: Message
   </fieldset>;
 }
 export function AgentRequests({ message }: { message: Message }) {
-  return message.requests?.map(request => <Request key={request.id} request={request} message={message} />);
+  return <>
+    {message.requests?.map(request => <Request key={request.id} request={request} message={message} />)}
+    {message.activity?.filter(entry => entry.kind === "question" && entry.questions?.length).map(entry => {
+      const reply = message.questionReplies?.[entry.id];
+      return <Request key={"async:" + entry.id} message={message} asyncQuestion request={{
+        id: entry.id, kind: "question", title: "需要你的回答", questions: entry.questions!,
+        status: reply?.cancelled ? "cancelled" : reply ? "answered" : "pending", answers: reply?.answers,
+      }} />;
+    })}
+  </>;
 }

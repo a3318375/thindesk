@@ -1589,7 +1589,7 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
     const originalUrl = page.url();
     await page.getByRole("link", { name: "接手入口", exact: true }).click();
     let drawer = page.getByRole("dialog");
-    await drawer.getByRole("heading", { name: "ThinDesk 接手入口" }).waitFor();
+    await drawer.getByRole("heading", { name: "ThinDesk 项目开发守则", exact: false }).waitFor();
     await drawer.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     let bounds = await drawer.boundingBox();
     assert.ok(bounds.x > 500 && Math.abs(bounds.x + bounds.width - 1400) < 2);
@@ -1611,15 +1611,57 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
     await page.keyboard.press("Escape");
     assert.equal(page.url(), originalUrl);
     assert.equal(await input.inputValue(), "保留我的草稿");
-    assert.equal(await page.getByRole("link", { name: "官网", exact: true }).getAttribute("href"), "https://www.assistant-ui.com/");
+    const site = "https://www.assistant-ui.com/";
+    await ctx.route(site, route => route.fulfill({ contentType: "text/html", body: "<title>官网</title>" }));
+    const [tab] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("link", { name: "官网", exact: true }).click(),
+    ]);
+    await tab.waitForURL(site);
+    assert.equal(await tab.evaluate(() => window.opener === null), true);
+    await tab.close();
+    assert.equal(page.url(), originalUrl);
+    assert.equal(await input.inputValue(), "保留我的草稿");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("link", { name: "接手入口", exact: true }).click();
-    await drawer.getByRole("heading", { name: "ThinDesk 接手入口" }).waitFor();
+    await drawer.getByRole("heading", { name: "ThinDesk 项目开发守则", exact: false }).waitFor();
     await drawer.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     bounds = await drawer.boundingBox();
     assert.ok(Math.abs(bounds.x) < 2 && bounds.width <= 390);
     await drawer.getByRole("button", { name: "关闭文件预览" }).click();
     assert.equal(await input.inputValue(), "保留我的草稿");
+  } finally { await ctx.close(); }
+});
+
+for (const live of [true, false]) test("Codex 异步选项在" + (live ? "运行中补充" : "结束后续聊") + "并保存回执", async () => {
+  const ctx = await browser.newContext();
+  try {
+    const page = await ctx.newPage();
+    const state = await (await ctx.request.get(url + "/api/desk")).json();
+    const response = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: {
+      action: "message", workspace: state.workspaces[0], text: live ? "异步提问进行中" : "异步提问已结束",
+      attachments: [], agent: "codex", permission: "仅可查看", model: "",
+    } });
+    const session = (await response.json()).sessions[0];
+    await page.goto(url + "/#" + session.id);
+    const choice = page.getByRole("button", { name: "先定规范", exact: true });
+    await choice.waitFor();
+    await page.reload();
+    await choice.click();
+    await page.getByRole("button", { name: "提交回答" }).click();
+    await page.locator(".agentReceipt").filter({ hasText: "已回答 · 先定规范" }).waitFor();
+    await page.locator(".assistantMessage .markdown").filter({ hasText: live ? "本轮补充" : "测试回复" }).waitFor();
+    await page.reload();
+    assert.equal(await choice.count(), 0);
+    const saved = await (await ctx.request.get(url + "/api/sessions/" + session.id + "?view=full")).json();
+    const reply = saved.messages.find(m => m.questionReplies);
+    assert.equal(saved.messages.filter(m => m.role === "user" && m.text.includes("先定规范")).length, 1);
+    assert.doesNotMatch(reply.text, /半截回答/);
+    assert.equal(await page.locator(".assistantMessage .markdown").filter({ hasText: "下一步怎么做？\n-" }).count(), 0);
+    const duplicate = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: {
+      session: session.id, action: "answer-question", message: reply.id, request: "async-question", answers: { 0: "迁移界面" },
+    } });
+    assert.equal(duplicate.status(), 409);
   } finally { await ctx.close(); }
 });
 

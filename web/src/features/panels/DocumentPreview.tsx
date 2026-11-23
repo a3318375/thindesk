@@ -27,12 +27,15 @@ export function FileLink({
   href, children, node: _node, ...props
 }: ComponentProps<"a"> & { node?: unknown }) {
   const context = useContext(Links);
+  const webLink = /^(?:https?:)?\/\//i.test(href ?? "");
   const local = href && !href.startsWith("#") &&
     !href.startsWith("//") && !/^[a-z][a-z\d+.-]*:/i.test(href);
   return (
     <a
       {...props}
       href={href}
+      target={webLink ? "_blank" : props.target}
+      rel={webLink ? "noopener noreferrer" : props.rel}
       onClick={event => {
         props.onClick?.(event);
         if (event.defaultPrevented || !context || !local) return;

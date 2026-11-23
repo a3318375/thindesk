@@ -4,9 +4,11 @@ function sameMessage(a: Message, b: Message) {
   return (
     a.id === b.id &&
     JSON.stringify(a.requests) === JSON.stringify(b.requests) &&
+    JSON.stringify(a.questionReplies) === JSON.stringify(b.questionReplies) &&
     a.role === b.role &&
     a.text === b.text &&
     a.steered === b.steered &&
+    a.interruptedTextPrefix === b.interruptedTextPrefix &&
     JSON.stringify(a.tokenUsage) === JSON.stringify(b.tokenUsage) &&
     JSON.stringify(a.compaction) === JSON.stringify(b.compaction) &&
     a.command === b.command &&

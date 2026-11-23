@@ -639,6 +639,33 @@ const server = createServer(async (req, res) => {
       if (state.sessions.some(s => s.id === PERSONAL_SESSION_ID && s.workspace === personalDirectory) && existsSync(personalDirectory))
         return send(200, project(state));
       personalSession(state);
+    } else if (input.action === "answer-question") {
+      const session = state.sessions.find(s => s.id === input.session);
+      const message = session?.messages.find(m => m.id === input.message && m.role === "assistant");
+      const question = message?.activity?.find(a => a.id === input.request && a.kind === "question");
+      if (!session || !message || !question?.questions?.length || message.questionReplies?.[question.id])
+        return send(409, { error: "这项提问已变化或已有回答" });
+      const response: AgentResponse = { cancelled: input.cancelled === true };
+      if (!response.cancelled) {
+        const answers: Record<string, string> = {};
+        const lines: string[] = [];
+        for (const q of question.questions) {
+          const answer = value(input.answers?.[q.id], 16000);
+          if (!answer) return send(400, { error: "请完整回答问题" });
+          answers[q.id] = answer;
+          lines.push(q.question + "\n" + answer);
+        }
+        response.answers = answers;
+        const id = randomUUID();
+        const immediate = !!session.running && session.messages.at(-1)?.id === message.id;
+        enqueueMessage(state, session.workspace, {
+          id, origin: "web", text: lines.join("\n\n"), attachments: [], createdAt: Date.now(),
+          agent: session.agent || "codex", model: session.model || "", effort: session.effort,
+          permission: session.permission || "仅可查看", mode: session.mode || "标准模式",
+        }, session.id, undefined, immediate);
+        afterSave = () => immediate ? steerQueued(session.id, id) : startNext(session.id);
+      }
+      message.questionReplies = { ...message.questionReplies, [question.id]: { ...response, promptText: question.text } };
     } else if (input.action === "respond") {
       const session = state.sessions.find(s => s.id === input.session);
       const reply = session?.messages.find(m => m.id === input.message);

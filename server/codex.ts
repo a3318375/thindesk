@@ -33,6 +33,8 @@ export function runCodex(o: AgentTurnOptions) {
   let timer: NodeJS.Timeout | undefined,
     temp = "";
   const items = new Map<string, { text: string; phase?: string }>();
+  const completedMessages = new Set<string>();
+  const interruptedMessages = new Set<string>();
   const activity = new Map<string, ActivityEntry>();
   let steerSequence = 1000;
   const steering = new Map<number, (accepted: boolean, note?: string) => void>();
@@ -234,12 +236,22 @@ export function runCodex(o: AgentTurnOptions) {
           return;
         }
         if (e.method === "item/agentMessage/delta") {
+          if (interruptedMessages.has(p.itemId)) return;
           const item = items.get(p.itemId) || { text: "" };
           items.set(p.itemId, { ...item, text: item.text + p.delta });
         } else if (
           (e.method === "item/started" || e.method === "item/completed") &&
           p.item?.type === "agentMessage"
         ) {
+          if (interruptedMessages.has(p.item.id)) return;
+          if (e.method === "item/completed") completedMessages.add(p.item.id);
+          if (p.item.delivery === "async" && p.item.questions?.length && (!turn || !p.turnId || p.turnId === turn)) {
+            const questions = p.item.questions.map((q: { title: string; options?: string[] }, index: number) => ({
+              id: String(index), question: q.title, options: q.options?.map(label => ({ label })),
+              allowCustom: true,
+            }));
+            activity.set(p.item.id, { id: p.item.id, kind: "question", label: questions[0].question, questions, text: p.item.text });
+          }
           items.set(p.item.id, {
             text: p.item.text || items.get(p.item.id)?.text || "",
             phase: p.item.phase ?? items.get(p.item.id)?.phase,
@@ -360,7 +372,19 @@ export function runCodex(o: AgentTurnOptions) {
           ? { type: "localImage", path }
           : { type: "text", text: "附件 " + file.name + " 的本地路径：" + path, text_elements: [] });
       }
-      steering.set(id, done);
+      const partials = [...items].filter(([messageId, item]) =>
+        item.phase !== "commentary" && !completedMessages.has(messageId)).map(([messageId]) => messageId);
+      steering.set(id, (accepted, note) => {
+        if (accepted) {
+          for (const messageId of partials) {
+            if (completedMessages.has(messageId)) continue;
+            interruptedMessages.add(messageId);
+            items.delete(messageId);
+          }
+          updateText();
+        }
+        done(accepted, note);
+      });
       request(id, "turn/steer", { threadId: thread, expectedTurnId: turn, input: parts, clientUserMessageId: input.id });
     },
   });

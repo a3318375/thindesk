@@ -1,4 +1,4 @@
-import type { AgentRequest } from "./interactions.ts";
+import type { AgentQuestion, AgentRequest, AgentResponse } from "./interactions.ts";
 import type { ImChannel, ImReplyContext } from "./im.ts";
 import type { AgentId, ModelSelection } from "./models.ts";
 export type TokenBreakdown = {
@@ -23,7 +23,8 @@ export type SubagentTask = {
 };
 export type ActivityEntry = {
   id: string;
-  kind: "commentary" | "reasoning" | "tool" | "plan" | "subagent";
+  kind: "commentary" | "reasoning" | "tool" | "plan" | "subagent" | "question";
+  questions?: AgentQuestion[];
   subagent?: SubagentTask;
   label: string;
   text?: string;
@@ -44,6 +45,8 @@ export type ActivityEntry = {
 };
 export type Message = {
   requests?: AgentRequest[];
+  interruptedTextPrefix?: string;
+  questionReplies?: Record<string, AgentResponse & { promptText?: string }>;
   steered?: boolean;
   compaction?: { status: "running" | "complete" | "error"; detail?: string };
   runId?: string;
@@ -157,7 +160,20 @@ export const workspaceName = (desk: Desk, path: string) =>
 export function messageBody(message: Message) {
   const notice =
     message.runStatus === "cancelled" ? "已停止生成。" : message.runError;
-  return notice && message.text.endsWith(notice)
+  let body = notice && message.text.endsWith(notice)
     ? message.text.slice(0, -notice.length).trimEnd()
     : message.text;
+  if (message.interruptedTextPrefix && body.startsWith(message.interruptedTextPrefix))
+    body = body.slice(message.interruptedTextPrefix.length).trimStart();
+  // Async questions retain their CLI text for exports, IM and runner handoff.
+  // The chat renders the corresponding structured item as an interactive form.
+  const prompts = new Set<string>();
+  for (const entry of message.activity || [])
+    if (entry.kind === "question" && entry.text) prompts.add(entry.text);
+  // Receipts also identify prompts from older workers that only streamed text.
+  for (const reply of Object.values(message.questionReplies || {}))
+    if (reply.promptText) prompts.add(reply.promptText);
+  for (const prompt of prompts)
+    body = body.replace(prompt, "").trim();
+  return body;
 }

@@ -38,6 +38,8 @@ for await (const line of createInterface({ input: process.stdin })) {
       continue;
     }
     emit({id,result:{turnId}});
+    if (params.input.some(p => p.text?.includes("下一步怎么做？")))
+      emit({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "partial-before-answer", delta: "半截回答的迟到片段" } });
     setTimeout(()=>{
       emit({method:"item/agentMessage/delta",params:{threadId,turnId,itemId:"steer-answer",delta:"测试回复 · 本轮补充："+params.input.filter(i=>i.text).map(i=>i.text).join(" ")}});
       emit({method:"turn/completed",params:{threadId,turn:{id:turnId,status:"completed"}}});
@@ -66,6 +68,18 @@ for await (const line of createInterface({ input: process.stdin })) {
       } });
       notify("item/completed", { id: "main", type: "agentMessage", phase: "final_answer", text: "主线程汇总完毕" });
       emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
+    const asyncPrompt = params.input.find(i => ["异步提问进行中", "异步提问已结束"].includes(i.text));
+    if (asyncPrompt) {
+      emit({ id, result });
+      const item = { id: "async-question", type: "agentMessage", phase: "final_answer", delivery: "async",
+        text: "下一步怎么做？\n- 先定规范\n- 迁移界面", questions: [{ title: "下一步怎么做？", options: ["先定规范", "迁移界面"] }] };
+      emit({ method: "item/completed", params: { threadId, turnId, item } });
+      if (asyncPrompt.text === "异步提问进行中")
+        emit({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "partial-before-answer", delta: "半截回答" } });
+      if (asyncPrompt.text === "异步提问已结束")
+        emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
       continue;
     }
     if (params.input.some(i => i.text === "原生提问测试" || i.text === "原生审批测试")) {
