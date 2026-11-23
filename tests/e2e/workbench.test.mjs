@@ -692,19 +692,64 @@ test("粘贴截图后可只发图片，Codex 收到图片且刷新后附件保�
     await page.getByRole("button", { name: "发送消息" }).click();
     await page.getByText("已收到测试图片", { exact: true }).waitFor();
     await page.reload();
-    const attachment = page.getByRole("link", { name: "下载 截图.png", exact: true });
-    await attachment.waitFor();
+    await page.getByRole("button", { name: "预览 截图.png" }).click();
+    const preview = page.getByRole("dialog", { name: "图片附件", exact: true });
+    const attachment = preview.getByRole("link", { name: "下载 截图.png", exact: true });
     const response = await page.request.get(url + await attachment.getAttribute("href"));
     assert.deepEqual(await response.body(), Buffer.from(png, "base64"));
-    await page.locator('.storedAttachments [data-slot="image-generation"][data-state="complete"]').waitFor();
-    await page.getByRole("link", { name: "预览 截图.png" }).click();
-    const preview = page.getByRole("dialog", { name: "预览 截图.png", exact: true });
     await preview.locator("img").waitFor();
     await page.waitForFunction(() => document.querySelector('[role="dialog"] img')?.naturalWidth === 1);
     await preview.getByRole("button", { name: "关闭预览", exact: true }).click();
   } finally {
     await page.close();
   }
+});
+
+test("同名上传图片在草稿和历史中按顺序切换，下载对应原图且窄屏并排", async () => {
+  const page = await browser.newPage({ viewport: {width: 1280, height: 800}, reducedMotion: "reduce" });
+  const images = [
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+gAAAABJRU5ErkJggg==",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+  ].map(base64 => ({name: "image.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64")}));
+  try {
+    await page.goto(url);
+    await page.getByRole("treeitem", { name: "确认是否为 Codex", exact: true }).first().click();
+    await page.locator('input[type="file"]').setInputFiles(images);
+    const dialog = page.getByRole("dialog", {name:"图片附件", exact:true});
+    await page.getByRole("button", {name:"image.png", exact:true}).nth(1).click();
+    await dialog.getByText("2 / 2", {exact:true}).waitFor();
+    await page.keyboard.press("ArrowLeft");
+    await dialog.getByText("1 / 2", {exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({state:"hidden"});
+    await page.getByRole("button", {name:"发送消息",exact:true}).click();
+    const gallery = page.locator(".storedAttachments").last();
+    const thumbs = gallery.getByRole("button", {name:"预览 image.png", exact:true});
+    await thumbs.nth(1).waitFor();
+    await page.reload();
+    await thumbs.nth(1).waitFor();
+    assert.equal(await gallery.getByRole("link").count(), 0);
+    assert.equal(await gallery.getByText("图片已就绪").count(), 0);
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({width,height:800});
+      const [first,second] = await Promise.all([thumbs.nth(0).boundingBox(), thumbs.nth(1).boundingBox()]);
+      assert.ok(Math.abs(first.y-second.y)<1 && first.x+first.width<=second.x+1);
+      assert.ok(second.x+second.width<=width);
+    }
+    await thumbs.first().click();
+    const download = dialog.getByRole("link", {name:"下载 image.png"});
+    const firstUrl = await download.getAttribute("href");
+    await dialog.getByRole("button", {name:"下一张"}).click();
+    await dialog.getByText("2 / 2", {exact:true}).waitFor();
+    const secondUrl = await download.getAttribute("href");
+    assert.notEqual(firstUrl, secondUrl);
+    assert.deepEqual(await (await page.request.get(url+secondUrl)).body(), images[1].buffer);
+    await dialog.getByRole("button", {name:"放大"}).click();
+    await dialog.getByRole("button", {name:"缩小"}).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({state:"hidden"});
+    assert.equal(await thumbs.first().evaluate(el => document.activeElement === el), true);
+  } finally { await page.close(); }
 });
 
 test("长代码和终端输出限制在消息内，输入栏两端按钮居中对齐", async () => {
@@ -887,7 +932,7 @@ test("官方式附件缩略图可预览和单独删除，新聊天使用简洁�
     await tile.locator("img").waitFor();
     assert.equal(Math.round((await tile.boundingBox()).width), 56);
     await tile.click();
-    await page.getByRole("dialog", { name: "预览 缩略图.png" }).waitFor();
+    await page.getByRole("dialog", { name: "图片附件" }).waitFor();
     await page.getByRole("button", { name: "关闭预览", exact: true }).click();
     await page.getByRole("button", { name: "移除 缩略图.png", exact: true }).click();
     assert.equal(await tile.count(), 0);

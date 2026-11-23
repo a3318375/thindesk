@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChatImage } from "./ChatImage";
+import { AttachmentViewer } from "./AttachmentViewer";
 import { Download, X } from "lucide-react";
 import type { Message } from "../../../../shared/workspace";
 import { MessageAttachments } from "../../components/assistant-ui/elements/message-attachment";
@@ -24,19 +24,15 @@ export function StoredAttachments({
   if (!attachments.length) return null;
   return (
     <div className="storedAttachments">
-      {images.map((file) => (
-        <a
-          key={file.id}
-          href={"/api/files/" + file.id}
-          aria-label={"预览 " + file.name}
-          onClick={(event) => {
-            event.preventDefault();
-            select(file);
-          }}
-        >
-          <ChatImage src={"/api/files/" + file.id} alt={file.name} />
-        </a>
-      ))}
+      {images.length > 0 && (
+        <AttachmentViewer
+          images={images.map((file, index) => ({
+            id: file.id + ":" + index,
+            src: "/api/files/" + file.id,
+            alt: file.name,
+          }))}
+        />
+      )}
       {documents.length > 0 && (
         <MessageAttachments
           attachments={documents.map((file) => ({
@@ -47,20 +43,22 @@ export function StoredAttachments({
           onOpen={(id) => select(documents.find((file) => file.id === id))}
         />
       )}
-      <div className="storedDownloads">
-        {files.map((file) => (
-          <a
-            key={file.id}
-            href={"/api/files/" + file.id}
-            download={file.name}
-            aria-label={"下载 " + file.name}
-            title={"下载 " + file.name}
-          >
-            <Download size={12} />
-            {file.name}
-          </a>
-        ))}
-      </div>
+      {documents.length > 0 && (
+        <div className="storedDownloads">
+          {documents.map((file) => (
+            <a
+              key={file.id}
+              href={"/api/files/" + file.id}
+              download={file.name}
+              aria-label={"下载 " + file.name}
+              title={"下载 " + file.name}
+            >
+              <Download size={12} />
+              {file.name}
+            </a>
+          ))}
+        </div>
+      )}
       {attachments
         .filter((file) => typeof file === "string")
         .map((file, index) => (

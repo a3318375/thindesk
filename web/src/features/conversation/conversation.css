@@ -151,7 +151,7 @@
   font-size: 12px;
 }
 .storedAttachments {
-  width: min(85%, 360px);
+  width: min(100%, 28rem);
   margin: 0 0 8px auto;
 }
 .storedAttachments [data-slot="message-attachments"] {

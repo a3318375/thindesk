@@ -1,44 +1,46 @@
-import { ChatImage } from "../../features/conversation/ChatImage";
+import { AttachmentViewer } from "../../features/conversation/AttachmentViewer";
+import { ImageViewerThumbnail } from "@thindesk/ui";
 import {
   AttachmentPrimitive,
   ComposerPrimitive,
   type Attachment,
 } from "@assistant-ui/react";
 import { FileText, X } from "lucide-react";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Dialog } from "../Overlay";
 import { Button } from "../ui";
 
 const AttachmentTile = memo(function AttachmentTile({
   attachment,
+  url,
 }: {
   attachment: Attachment;
+  url?: string;
 }) {
-  const [url, setUrl] = useState("");
   const [preview, setPreview] = useState(false);
   const file = attachment.file;
   const image = !!file?.type.startsWith("image/");
-  useEffect(() => {
-    if (!file) return;
-    const source = URL.createObjectURL(file);
-    setUrl(source);
-    return () => URL.revokeObjectURL(source);
-  }, [file]);
   return (
     <AttachmentPrimitive.Root className="aui-attachment-root">
-      <button
-        type="button"
-        className="aui-attachment-tile"
-        aria-label={attachment.name}
-        title={attachment.name}
-        onClick={() => setPreview(true)}
-      >
-        {image && url ? (
-          <img src={url} alt="" decoding="async" />
-        ) : (
+      {image && url ? (
+        <ImageViewerThumbnail
+          imageId={attachment.id}
+          className="aui-attachment-tile"
+          aria-label={attachment.name}
+          title={attachment.name}
+        />
+      ) : (
+        <button
+          type="button"
+          className="aui-attachment-tile"
+          disabled={image}
+          aria-label={attachment.name}
+          title={attachment.name}
+          onClick={() => setPreview(true)}
+        >
           <FileText size={25} />
-        )}
-      </button>
+        </button>
+      )}
       <AttachmentPrimitive.Remove asChild>
         <button
           type="button"
@@ -65,30 +67,67 @@ const AttachmentTile = memo(function AttachmentTile({
               <X size={16} />
             </Button>
           </header>
-          {image ? (
-            <ChatImage src={url} alt={attachment.name} size="fluid" />
-          ) : (
-            <p>
-              <FileText size={32} />
-              {file
-                ? (file.size / 1024).toFixed(1) + " KiB"
-                : "文件附件"} ·{" "}
-              <a href={url} download={attachment.name}>
-                下载文件
-              </a>
-            </p>
-          )}
+          <p>
+            <FileText size={32} />
+            {file ? (file.size / 1024).toFixed(1) + " KiB" : "文件附件"} ·{" "}
+            <a href={url} download={attachment.name}>
+              下载文件
+            </a>
+          </p>
         </Dialog>
       )}
     </AttachmentPrimitive.Root>
   );
 });
-export function ComposerAttachments() {
+export function ComposerAttachments({
+  files,
+}: {
+  files: readonly Pick<Attachment, "file" | "id" | "name">[];
+}) {
+  const cache = useRef(new Map<File, string>());
+  const [urls, setUrls] = useState<ReadonlyMap<File, string>>(new Map());
+  useEffect(() => {
+    const current = cache.current;
+    const wanted = new Set(
+      files.flatMap((attachment) => (attachment.file ? [attachment.file] : [])),
+    );
+    let changed = false;
+    for (const [file, url] of current) {
+      if (wanted.has(file)) continue;
+      URL.revokeObjectURL(url);
+      current.delete(file);
+      changed = true;
+    }
+    for (const file of wanted) {
+      if (current.has(file)) continue;
+      current.set(file, URL.createObjectURL(file));
+      changed = true;
+    }
+    if (changed) setUrls(new Map(current));
+  }, [files]);
+  useEffect(() => {
+    const current = cache.current;
+    return () => {
+      for (const url of current.values()) URL.revokeObjectURL(url);
+      current.clear();
+    };
+  }, []);
+  const images = files.flatMap((attachment) => {
+    const src = attachment.file && urls.get(attachment.file);
+    return src && attachment.file?.type.startsWith("image/")
+      ? [{ id: attachment.id, src, alt: attachment.name }]
+      : [];
+  });
   return (
-    <div className="aui-composer-attachments">
+    <AttachmentViewer images={images}>
       <ComposerPrimitive.Attachments>
-        {({ attachment }) => <AttachmentTile attachment={attachment} />}
+        {({ attachment }) => (
+          <AttachmentTile
+            attachment={attachment}
+            url={attachment.file && urls.get(attachment.file)}
+          />
+        )}
       </ComposerPrimitive.Attachments>
-    </div>
+    </AttachmentViewer>
   );
 }

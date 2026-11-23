@@ -56,3 +56,7 @@ export {
   StreamingResponse,
   type StreamingResponseFeedback,
 } from "./components/agents/streaming-response";
+export {
+  ImageViewer, ImageViewerGallery, ImageViewerThumbnail, ImageViewerContent,
+  ImageViewerCounter, ImageViewerClose, useImageViewer,
+} from "./components/motion/morphing-lightbox";

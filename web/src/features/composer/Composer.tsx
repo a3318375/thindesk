@@ -240,7 +240,7 @@ export function Composer(p: Props) {
                 choose={chooseCommand}
               />
             )}
-            {files.length > 0 && <ComposerAttachments />}
+            {files.length > 0 && <ComposerAttachments files={files} />}
           </>
         }
         leadingAction={
