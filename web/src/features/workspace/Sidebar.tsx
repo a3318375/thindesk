@@ -1,4 +1,10 @@
 import {
+  AnimatedSidebar,
+  AnimatedSidebarMenu,
+  AnimatedSidebarMenuItem,
+  AnimatedSidebarMenuButton,
+} from "@thindesk/ui";
+import {
   messageCountOf,
   PERSONAL_SESSION_ID,
   workspaceName,
@@ -88,7 +94,8 @@ export function Sidebar(p: Props) {
   const sessions = p.desk.sessions
     .filter(
       (session) =>
-        session.id !== PERSONAL_SESSION_ID && !session.archived &&
+        session.id !== PERSONAL_SESSION_ID &&
+        !session.archived &&
         session.title.toLowerCase().includes(term.toLowerCase()),
     )
     .sort((a, b) =>
@@ -269,13 +276,18 @@ export function Sidebar(p: Props) {
             variant="ghost"
             className="newInFolder"
             aria-label={workspaceName(p.desk, path) + " 的项目菜单"}
-            onClick={(e) => p.menu(e.currentTarget, [{
-              label: "删除",
-              action: () => {
-                void p.act({ action: "delete-workspace", path })
-                  .catch((error) => setError(String(error)));
-              },
-            }])}
+            onClick={(e) =>
+              p.menu(e.currentTarget, [
+                {
+                  label: "删除",
+                  action: () => {
+                    void p
+                      .act({ action: "delete-workspace", path })
+                      .catch((error) => setError(String(error)));
+                  },
+                },
+              ])
+            }
           >
             <Icon name="more" size={16} />
           </Button>
@@ -314,165 +326,173 @@ export function Sidebar(p: Props) {
     );
   }
   return (
-    <aside
-      aria-label={tr("导航")}
-      className={"sidebar" + (p.collapsed ? " compact" : "")}
+    <AnimatedSidebar
+      ariaLabel={tr("导航")}
+      collapsible="offcanvas"
+      className="min-h-0"
+      panelClassName="h-full bg-background"
     >
-      <header className="logo">
-        <Button
-          variant="ghost"
-          onClick={() => p.newChat()}
-          aria-label="ThinDesk 首页"
-        >
-          <strong>ThinDesk</strong>
-        </Button>
-        {iconButton(
-          "sidebar",
-          p.collapsed ? "打开侧边栏" : "收起侧边栏",
-          p.toggle,
-        )}
-      </header>
-      <nav className="sidebarPrimary" aria-label="主要导航">
-        <Button
-          variant="ghost"
-          className="newChat"
-          aria-label={tr("新建会话")}
-          onClick={() => p.newChat()}
-        >
-          <Icon name="edit" size={18} />
-          <span>{tr("新聊天")}</span>
-        </Button>
-        <Button variant="ghost" className="settingsEntry" aria-label={tr("个人助手")}
-          aria-current={p.active === PERSONAL_SESSION_ID ? "page" : undefined} onClick={p.personal}>
-          <Icon name="mode" size={18} />
-          <span>{tr("个人助手")}</span>
-        </Button>
-        <Button
-          variant="ghost"
-          className="settingsEntry"
-          aria-label={tr("设置")}
-          onClick={p.settings}
-        >
-          <Icon name="pref0" size={18} />
-          <span>{tr("设置")}</span>
-        </Button>
-      </nav>
-      <div className="workspaceList">
-        <div className="workspaceHeading">
+      <div className="sidebar">
+        <header className="logo">
           <Button
             variant="ghost"
-            className="sidebarSectionToggle"
-            aria-label="项目"
-            aria-expanded={sections.projects !== false}
-            onClick={() => toggleSection("projects")}
+            onClick={() => p.newChat()}
+            aria-label="ThinDesk 首页"
           >
-            <Icon name="down" size={12} />
-            {tr("项目")}
+            <strong>ThinDesk</strong>
           </Button>
-          {iconButton("sliders", "整理与排序", view)}
-          {iconButton("plus", "创建项目", p.pick)}
-        </div>
-        {search && (
-          <Input
-            autoFocus
-            aria-label="搜索会话"
-            placeholder="搜索会话"
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setSearch(false);
-                setTerm("");
-              }
-            }}
-          />
-        )}
-        {!term && layout === "分项目显示" && sections.projects !== false && (
-          <section className="projectList" aria-label="项目列表">
-            {p.desk.workspaces.map(projectRow)}
-            {!p.desk.workspaces.length && (
-              <p className="sidebarEmpty">创建项目，开始工作</p>
-            )}
-          </section>
-        )}
-        <section className="recentList" aria-label="最近会话">
-          <h2>
+          {iconButton("sidebar", "收起侧边栏", p.toggle)}
+        </header>
+        <nav className="sidebarPrimary" aria-label="主要导航">
+          <AnimatedSidebarMenu className="m-0 gap-1 p-0">
+            <AnimatedSidebarMenuItem>
+              <AnimatedSidebarMenuButton
+                className="font-normal"
+                icon={<Icon name="edit" size={16} />}
+                onSelect={() => p.newChat()}
+                aria-label={tr("新建会话")}
+              >
+                {tr("新聊天")}
+              </AnimatedSidebarMenuButton>
+            </AnimatedSidebarMenuItem>
+            <AnimatedSidebarMenuItem>
+              <AnimatedSidebarMenuButton
+                className="font-normal"
+                icon={<Icon name="mode" size={16} />}
+                isActive={p.active === PERSONAL_SESSION_ID}
+                onSelect={p.personal}
+              >
+                {tr("个人助手")}
+              </AnimatedSidebarMenuButton>
+            </AnimatedSidebarMenuItem>
+            <AnimatedSidebarMenuItem>
+              <AnimatedSidebarMenuButton
+                className="font-normal"
+                icon={<Icon name="pref0" size={16} />}
+                onSelect={p.settings}
+              >
+                {tr("设置")}
+              </AnimatedSidebarMenuButton>
+            </AnimatedSidebarMenuItem>
+          </AnimatedSidebarMenu>
+        </nav>
+        <div className="workspaceList">
+          <div className="workspaceHeading">
             <Button
               variant="ghost"
               className="sidebarSectionToggle"
-              aria-label="最近"
-              aria-expanded={sections.recent !== false}
-              onClick={() => toggleSection("recent")}
+              aria-label="项目"
+              aria-expanded={sections.projects !== false}
+              onClick={() => toggleSection("projects")}
             >
               <Icon name="down" size={12} />
-              {tr("最近")}
+              {tr("项目")}
             </Button>
-          </h2>
-          {sections.recent !== false && (
-            <>
-              {recent.slice(0, recentLimit).map(sessionRow)}
-              {recent.length > recentLimit && (
-                <Button
-                  variant="ghost"
-                  className="sessionOverflow"
-                  onClick={() => setRecentLimit((limit) => limit + 20)}
-                >
-                  显示更多会话
-                </Button>
-              )}
-              {!recent.length && <p className="sidebarEmpty">暂无会话</p>}
-            </>
-          )}
-        </section>
-      </div>
-      {error && (
-        <div role="alert">
-          {error}
-          <Button variant="ghost" onClick={() => setError("")}>
-            关闭
-          </Button>
-        </div>
-      )}
-      {rename && (
-        <Dialog
-          title={tr("重命名会话")}
-          close={() => setRename(null)}
-          className="formDialog"
-        >
-          <h2>{tr("重命名会话")}</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await p.act({ action: "rename", session: rename.id, name });
-                setRename(null);
-              } catch (error) {
-                setError(String(error));
-              }
-            }}
-          >
+            {iconButton("sliders", "整理与排序", view)}
+            {iconButton("plus", "创建项目", p.pick)}
+          </div>
+          {search && (
             <Input
               autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-label={tr("会话名称")}
-              required
+              aria-label="搜索会话"
+              placeholder="搜索会话"
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setSearch(false);
+                  setTerm("");
+                }
+              }}
             />
-            <footer>
+          )}
+          {!term && layout === "分项目显示" && sections.projects !== false && (
+            <section className="projectList" aria-label="项目列表">
+              {p.desk.workspaces.map(projectRow)}
+              {!p.desk.workspaces.length && (
+                <p className="sidebarEmpty">创建项目，开始工作</p>
+              )}
+            </section>
+          )}
+          <section className="recentList" aria-label="最近会话">
+            <h2>
               <Button
                 variant="ghost"
-                type="button"
-                onClick={() => setRename(null)}
+                className="sidebarSectionToggle"
+                aria-label="最近"
+                aria-expanded={sections.recent !== false}
+                onClick={() => toggleSection("recent")}
               >
-                {tr("取消")}
+                <Icon name="down" size={12} />
+                {tr("最近")}
               </Button>
-              <Button variant="primary" type="submit">
-                {tr("保存")}
-              </Button>
-            </footer>
-          </form>
-        </Dialog>
-      )}
-    </aside>
+            </h2>
+            {sections.recent !== false && (
+              <>
+                {recent.slice(0, recentLimit).map(sessionRow)}
+                {recent.length > recentLimit && (
+                  <Button
+                    variant="ghost"
+                    className="sessionOverflow"
+                    onClick={() => setRecentLimit((limit) => limit + 20)}
+                  >
+                    显示更多会话
+                  </Button>
+                )}
+                {!recent.length && <p className="sidebarEmpty">暂无会话</p>}
+              </>
+            )}
+          </section>
+        </div>
+        {error && (
+          <div role="alert">
+            {error}
+            <Button variant="ghost" onClick={() => setError("")}>
+              关闭
+            </Button>
+          </div>
+        )}
+        {rename && (
+          <Dialog
+            title={tr("重命名会话")}
+            close={() => setRename(null)}
+            className="formDialog"
+          >
+            <h2>{tr("重命名会话")}</h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await p.act({ action: "rename", session: rename.id, name });
+                  setRename(null);
+                } catch (error) {
+                  setError(String(error));
+                }
+              }}
+            >
+              <Input
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label={tr("会话名称")}
+                required
+              />
+              <footer>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => setRename(null)}
+                >
+                  {tr("取消")}
+                </Button>
+                <Button variant="primary" type="submit">
+                  {tr("保存")}
+                </Button>
+              </footer>
+            </form>
+          </Dialog>
+        )}
+      </div>
+    </AnimatedSidebar>
   );
 }

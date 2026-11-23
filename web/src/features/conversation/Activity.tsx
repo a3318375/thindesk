@@ -1,16 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  FileSearch,
-  PencilLine,
-  Terminal,
-  Sparkles,
-  Search,
-} from "lucide-react";
-import { ToolTimeline } from "../../components/assistant-ui/elements/tool-timeline";
+import { PencilLine } from "lucide-react";
 import { DiffDrawer } from "./DiffDrawer";
-import { RunActivity } from "../../components/assistant-ui/elements/run-activity";
 import { ToolCall } from "../../components/assistant-ui/elements/tool-call";
-import { AgentPlan } from "../../components/assistant-ui/elements/agent-plan";
+import { AgentActivity, ThinkingShimmer, TodoList } from "@thindesk/ui";
 import { Button } from "../../components/ui";
 import { ToolOutput } from "./ToolOutput";
 import { MessageMarkdown } from "./MessageMarkdown";
@@ -25,13 +17,33 @@ function ToolEntry({
 }) {
   const [open, setOpen] = useState(false);
   if (entry.toolType === "diff") {
-    return <>
-      <Button variant="ghost" className="activityToolTrigger" aria-haspopup="dialog" aria-label={entry.label}
-        onClick={() => setOpen(true)}>
-        <PencilLine size={14} />{entry.status === "running" ? "正在修改" : entry.status === "error" ? "修改失败" : "文件变更"} · {entry.label}
-      </Button>
-      {open && <DiffDrawer title="文件变更" message={message} entries={[entry]} close={() => setOpen(false)} />}
-    </>;
+    return (
+      <>
+        <Button
+          variant="ghost"
+          className="activityToolTrigger"
+          aria-haspopup="dialog"
+          aria-label={entry.label}
+          onClick={() => setOpen(true)}
+        >
+          <PencilLine size={14} />
+          {entry.status === "running"
+            ? "正在修改"
+            : entry.status === "error"
+              ? "修改失败"
+              : "文件变更"}{" "}
+          · {entry.label}
+        </Button>
+        {open && (
+          <DiffDrawer
+            title="文件变更"
+            message={message}
+            entries={[entry]}
+            close={() => setOpen(false)}
+          />
+        )}
+      </>
+    );
   }
   return (
     <ToolCall
@@ -61,13 +73,20 @@ function ActivityContent({
     return <ToolEntry message={message} entry={entry} />;
   if (entry.kind === "plan")
     return (
-      <AgentPlan
-        running={running}
+      <TodoList
         title={entry.label}
-        activeIndex={0}
-        steps={(entry.plan || []).map((step) => ({
-          label: step.step,
-          status: step.status,
+        labels={{
+          label: "执行计划",
+          progress: "已完成 {completed}/{total} 步",
+          pending: "待处理",
+          inProgress: "进行中",
+          completed: "已完成",
+        }}
+        defaultOpen={running}
+        items={(entry.plan || []).map((step, i) => ({
+          id: String(i),
+          title: step.step,
+          status: step.status === "inProgress" ? "in-progress" : step.status,
         }))}
       />
     );
@@ -80,110 +99,6 @@ function ActivityContent({
       {entry.kind === "reasoning" && <small>思考</small>}
       <MessageMarkdown>{entry.text || entry.label}</MessageMarkdown>
     </div>
-  );
-}
-function ExecutionTimeline({
-  message,
-  entries,
-  running,
-}: {
-  message: Message;
-  entries: ActivityEntry[];
-  running: boolean;
-}) {
-  const [open, setOpen] = useState(true);
-  const [selected, select] = useState<string>();
-  const tools = entries.filter((entry) => entry.kind === "tool");
-  const steps = entries.filter((entry) => entry.kind !== "commentary");
-  const changed = new Map<
-    string,
-    { file: string; added?: number; removed?: number; entry: ActivityEntry }
-  >();
-  for (const entry of tools)
-    for (const file of entry.files || []) {
-      const previous = changed.get(file.path);
-      changed.set(file.path, {
-        file: file.path,
-        added:
-          file.added === undefined
-            ? previous?.added
-            : (previous?.added || 0) + file.added,
-        removed:
-          file.removed === undefined
-            ? previous?.removed
-            : (previous?.removed || 0) + file.removed,
-        entry,
-      });
-    }
-  return (
-    <>
-      <ToolTimeline
-        steps={entries.map((entry) => ({
-          id: entry.id,
-          verb:
-            entry.kind === "reasoning"
-              ? "思考"
-              : entry.kind === "plan"
-                ? "计划"
-                : entry.action === "read"
-                  ? "读取"
-                  : entry.action === "edit"
-                    ? "修改"
-                    : entry.action === "search"
-                      ? "搜索"
-                      : entry.action === "run"
-                        ? "运行"
-                        : "调用",
-          chip:
-            entry.kind === "reasoning"
-              ? (entry.text || entry.label).split("\n", 1)[0].slice(0, 100)
-              : entry.kind === "plan"
-                ? "执行计划 · " + (entry.plan?.length || 0) + " 项"
-                : entry.target || entry.command || entry.label,
-          icon:
-            entry.action === "read"
-              ? FileSearch
-              : entry.action === "edit"
-                ? PencilLine
-                : entry.action === "search"
-                  ? Search
-                  : entry.action === "run"
-                    ? Terminal
-                    : Sparkles,
-        }))}
-        visibleSteps={entries.length}
-        renderStep={(_, index) => (
-          <ActivityContent
-            entry={entries[index]}
-            message={message}
-            running={running}
-          />
-        )}
-        streaming={running}
-        open={open}
-        onOpenChange={setOpen}
-        restingLabel={
-          steps.length +
-          " 步" +
-          (changed.size ? " · " + changed.size + " 个文件变更" : "")
-        }
-        activeLabel={"执行步骤 · " + steps.length}
-        stats={[...changed.values()].map((file) => ({
-          ...file,
-          canOpen: file.entry.toolType === "diff",
-        }))}
-        onFileClick={(path) => {
-          const file = changed.get(path);
-          if (file?.entry.toolType === "diff")
-            select(path);
-        }}
-      />
-      {selected && (
-        <DiffDrawer title="文件变更" file={selected} message={message}
-          entries={tools.filter(entry => entry.toolType === "diff" && entry.files?.some(file => file.path === selected))}
-          close={() => select(undefined)} />
-      )}
-    </>
   );
 }
 function durationLabel(seconds?: number) {
@@ -221,7 +136,10 @@ export function Activity({
       return () => clearInterval(timer);
     }
   }, [running]);
-  const entries = message.activity?.filter(entry => entry.kind !== "subagent" && entry.kind !== "question") || [];
+  const entries =
+    message.activity?.filter(
+      (entry) => entry.kind !== "subagent" && entry.kind !== "question",
+    ) || [];
   if (message.reasoning)
     entries.unshift({
       id: "legacy-reasoning",
@@ -244,9 +162,15 @@ export function Activity({
           message.startedAt) /
         1000
       : duration;
-  const pendingRequest = message.requests?.find(request => request.status === "pending");
+  const pendingRequest = message.requests?.find(
+    (request) => request.status === "pending",
+  );
   const needsAction = pendingRequest || message.approval === "pending";
-  const status = needsAction ? "requires-action" : running ? "running" : message.runStatus || "complete";
+  const status = needsAction
+    ? "requires-action"
+    : running
+      ? "running"
+      : message.runStatus || "complete";
   if ((hidden || !entries.length) && !running)
     return (
       <>
@@ -254,57 +178,60 @@ export function Activity({
         {children}
       </>
     );
-  return (
-    <RunActivity
-      className="messageActivity"
-      status={status}
-      statusLabel={
-        status === "requires-action"
-          ? pendingRequest?.kind === "question" ? "等待你的回答" : "等待授权"
-          : running ? "正在处理"
+  const statusLabel =
+    status === "requires-action"
+      ? pendingRequest?.kind === "question"
+        ? "等待你的回答"
+        : "等待授权"
+      : running
+        ? "正在处理"
+        : status === "error"
+          ? "执行失败"
           : status === "cancelled"
-              ? "已停止"
-              : status === "error"
-                ? "执行失败"
-                : "已完成"
-      }
-      durationLabel={durationLabel(elapsed)}
-      open={open}
-      onOpenChange={setOpen}
-      attention={attention}
-      entries={
-        hidden
-          ? []
-          : message.activity?.some((entry) => entry.kind === "tool")
-            ? [
-                {
-                  id: "execution-timeline",
-                  kind: "tool",
-                  label: entries.at(-1)?.label || "执行概览",
-                  content: (
-                    <ExecutionTimeline
-                      message={message}
-                      entries={entries}
-                      running={running}
-                    />
-                  ),
-                },
-              ]
-            : entries.map((entry) => ({
-                id: entry.id,
-                kind: entry.kind === "tool" ? "tool" : "commentary",
-                label: entry.label,
-                content: (
-                  <ActivityContent
-                    entry={entry}
-                    message={message}
-                    running={running}
-                  />
-                ),
-              }))
-      }
-    >
+            ? "已停止"
+            : "已完成";
+  const steps = entries.filter((entry) => entry.kind !== "commentary").length;
+  const fileCount = new Set(
+    entries.flatMap((entry) => entry.files?.map((f) => f.path) || []),
+  ).size;
+  const detail = [
+    statusLabel,
+    durationLabel(elapsed),
+    steps ? steps + " 步" : "",
+    fileCount ? fileCount + " 个文件变更" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <>
+      <div className="messageActivity w-full" data-slot="run-activity">
+        {hidden || !entries.length ? (
+          <span role="status" className="text-sm text-muted-foreground">
+            {status === "running" ? <ThinkingShimmer>{statusLabel}</ThinkingShimmer> : statusLabel}
+          </span>
+        ) : (
+          <AgentActivity
+            status={status === "running" ? "working" : "complete"}
+            activeLabel={detail}
+            summary={detail}
+            open={open}
+            onOpenChange={setOpen}
+            items={entries.map((entry) => ({
+              id: entry.id,
+              type: "text",
+              content: open ? (
+                <ActivityContent
+                  entry={entry}
+                  message={message}
+                  running={running}
+                />
+              ) : null,
+            }))}
+          />
+        )}
+      </div>
+      {attention}
       {children}
-    </RunActivity>
+    </>
   );
 }

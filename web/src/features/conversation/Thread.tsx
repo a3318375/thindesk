@@ -1,10 +1,11 @@
+import { MessageGroup, MessageScroller } from "@thindesk/ui";
 import { PERSONAL_SESSION_ID } from "../../../../shared/workspace";
 import "./conversation.css";
 import { ArrowDown } from "lucide-react";
 import { ThreadPrimitive } from "@assistant-ui/react";
 import { Button } from "../../components/ui";
 import type { MenuItem } from "../../components/Overlay";
-import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
+import { useLayoutEffect, useRef, useState, useMemo } from "react";
 import type { Session } from "../../../../shared/workspace";
 import { useText } from "../../app/locale/text";
 import { sum, tokensOf } from "../usage";
@@ -45,8 +46,7 @@ export function Thread({
   const [contextId, setContextId] = useState("");
   const [pinned, setPinned] = useState(true);
   const tab = codeViews ? selected : "对话";
-  const scroll = useRef<HTMLDivElement>(null),
-    follow = useRef(true);
+  const scroll = useRef<HTMLElement>(null);
   const olderAnchor = useRef<{
     height: number;
     top: number;
@@ -65,34 +65,6 @@ export function Thread({
       olderAnchor.current = null;
     }
   }, [session.messages]);
-  useLayoutEffect(() => {
-    follow.current = true;
-    olderAnchor.current = null;
-    setPinned(true);
-  }, [session.id]);
-  useLayoutEffect(() => {
-    if (scroll.current && follow.current)
-      scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [session, tab]);
-  useEffect(() => {
-    const container = scroll.current;
-    if (!container) return;
-    const followBottom = () => {
-      if (follow.current && !olderAnchor.current)
-        container.scrollTop = container.scrollHeight;
-    };
-    const resize = new ResizeObserver(followBottom);
-    const observeContent = () => {
-      resize.disconnect();
-      resize.observe(container);
-      for (const child of container.children) resize.observe(child);
-      followBottom();
-    };
-    const mutations = new MutationObserver(observeContent);
-    mutations.observe(container, { childList: true });
-    observeContent();
-    return () => { resize.disconnect(); mutations.disconnect(); };
-  }, [session.id, tab]);
   const lastUser = session.messages.findLastIndex((m) => m.role === "user");
   const lastReply = session.messages.findLastIndex(
     (m) => m.role === "assistant" && m.text,
@@ -171,16 +143,13 @@ export function Thread({
           </Button>
         )}
       </header>
-      <div
-        ref={scroll}
-        className="messages"
-        aria-live={session.running ? "off" : "polite"}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          follow.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-          setPinned(follow.current);
-        }}
+      <MessageScroller
+        viewportRef={scroll} navigation="rail" className="min-h-0 flex-1"
+        label="对话记录" navigationLabel="跳转到消息" busy={session.running}
+        viewportClassName="messages px-3 py-5 sm:px-5"
+        contentClassName="mx-auto min-h-full w-full max-w-3xl"
+        contentProps={{ "aria-live": session.running ? "off" : "polite" }}
+        onFollowChange={setPinned} smooth={false}
       >
         {!!session.messageOffset && (
           <div className="historyLoader">
@@ -193,7 +162,6 @@ export function Thread({
                     top: scroll.current.scrollTop,
                     first: session.messages[0].id,
                   };
-                follow.current = false;
                 void loadEarlier();
               }}
             >
@@ -214,7 +182,7 @@ export function Thread({
             ))}
           </section>
         ) : (
-          <ThreadPrimitive.Messages>
+          <MessageGroup spacing="default"><ThreadPrimitive.Messages>
             {({ message }) => {
               const index = positions.get(message.id) ?? -1;
               const m = session.messages[index];
@@ -276,7 +244,7 @@ export function Thread({
                 />
               );
             }}
-          </ThreadPrimitive.Messages>
+          </ThreadPrimitive.Messages></MessageGroup>
         )}
         {!pinned && (
           <div className="chatScrollAnchor">
@@ -291,7 +259,6 @@ export function Thread({
                       ? "instant"
                       : "smooth",
                   });
-                follow.current = true;
                 setPinned(true);
               }}
             >
@@ -300,7 +267,7 @@ export function Thread({
             </Button>
           </div>
         )}
-      </div>
+      </MessageScroller>
     </>
   );
 }

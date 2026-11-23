@@ -203,8 +203,8 @@ test("正式会话页显示推理、工具输出、代码与公式，拒绝审�
     await p.locator(".katex").waitFor();
     await p.getByRole("button", { name: "复制代码", exact: true }).click();
     await p.getByRole("button", { name: "复制代码", exact: true }).filter({ hasText: "已复制" }).waitFor();
-    assert.equal(await p.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button').getAttribute("data-state"), "closed");
-    await p.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button').click();
+    assert.equal(await p.locator('[data-slot="run-activity"] > div > button[aria-controls]').getAttribute("aria-expanded"), "false");
+    await p.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
     await p.locator(".activityReasoning").getByText("比较实现与接口约定。").waitFor();
     if (!(await p.locator(".commandRecord pre").isVisible()))
       await p.getByText("终端", { exact: true }).click();
@@ -340,7 +340,10 @@ test("设置移除工作台和插件管理；微信按钮悬停保持可读，�
     });
     const contrast = () => qr.evaluate(element => {
       function luminance(color) {
-        const [r,g,b] = color.match(/[0-9.]+/g).slice(0,3).map(Number).map(value => {
+        const canvas = document.createElement("canvas").getContext("2d");
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r,g,b] = Array.from(canvas.getImageData(0, 0, 1, 1).data).slice(0,3).map(value => {
           const channel = value / 255;
           return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
         });
@@ -435,11 +438,11 @@ test("示例会话的时间、工作步骤、反馈和视图切换", async () =>
     await page
       .getByRole("button", { name: "复核微信按钮的悬停状态", exact: true }).first()
       .click();
-    const message = page.locator(".messages section").first();
+    const message = page.locator(".messages [data-slot=message]").first();
     const frame = await message.boundingBox();
-    assert.ok(frame.x > 280 && frame.width <= 980 && frame.width >= 800);
+    assert.ok(frame.x > 280 && frame.width <= 980 && frame.width === 768);
     assert.equal(await page.locator(".messages time").count(), 2);
-    await page.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button').click();
+    await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
     await page.getByText("终端", { exact: true }).click();
     await page.getByText("npm run build", { exact: true }).waitFor();
     const vote = page.getByRole("button", { name: "赞同回答", exact: true });
@@ -476,7 +479,7 @@ test("QQ 来源、统一活动折叠、指定轮次的上下文与分支", async
       .locator(".threadHead b")
       .filter({ hasText: "QQ · 确认是否为 Codex" })
       .waitFor();
-    const summary = page.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button');
+    const summary = page.locator('[data-slot="run-activity"] > div > button[aria-controls]');
     assert.match(await summary.innerText(), /已完成.*7 秒/);
     assert.equal(await page.locator(".activityReasoning").count(), 0);
     await summary.click();
@@ -682,8 +685,8 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
     const page = await ctx.newPage();
     await page.goto(url + "/#review");
     await page.locator(".markdown pre").first().waitFor();
-    assert.equal(await page.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button').getAttribute("data-state"), "closed");
-    await page.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button').click();
+    assert.equal(await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').getAttribute("aria-expanded"), "false");
+    await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
     await page.getByText("终端", { exact: true }).click();
     await page.locator(".commandRecord pre").waitFor();
     for (const width of [1382, 390]) {
@@ -767,7 +770,7 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     page.on("request", request => requests.push(request.url()));
     await page.goto(url + "/#review");
     await page.locator(".bubble").filter({ hasText: "历史消息 68" }).waitFor();
-    assert.equal(await page.locator(".messages section").count(), 20);
+    assert.equal(await page.locator(".messages [data-slot=message]").count(), 20);
     assert.equal(await page.locator(".commandRecord pre").count(), 0);
     const response = await ctx.request.get(url + "/api/desk?view=workspace&session=review");
     const projected = await response.json();
@@ -784,8 +787,8 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     await page.locator(".messages").evaluate(element => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
     await page.getByRole("button", { name: "回到最新消息", exact: true }).click();
     await page.waitForFunction(() => { const element = document.querySelector(".messages"); return element.scrollHeight - element.scrollTop - element.clientHeight < 48; });
-    const latest = page.locator(".messages section").last();
-    await latest.locator('[data-slot="run-activity"] > [data-slot="collapsible"] > button').click();
+    const latest = page.locator(".messages [data-slot=message]").last();
+    await latest.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
     await latest.getByText("终端", { exact: true }).click();
     await latest.locator(".commandRecord pre").waitFor();
     assert.equal(requests.filter(path => /\/messages\//.test(path)).length, before + 1);
@@ -812,7 +815,7 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     await page.locator(".threadHead b").filter({ hasText: "历史仍然保留" }).waitFor();
     releaseHistory();
     await page.locator(".bubble").filter({ hasText: "历史消息 30" }).waitFor();
-    assert.equal(await page.locator(".messages section").count(), 42);
+    assert.equal(await page.locator(".messages [data-slot=message]").count(), 42);
     await page.getByText("翻页时的新回复", { exact: true }).waitFor();
     const input = page.getByRole("textbox", { name: "消息" });
     await input.fill("/exp");
@@ -824,7 +827,7 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     assert.equal(JSON.parse(strFromU8(unzipSync(await readFile(await file.path()))["session.json"])).messages.length, 72);
     await page.reload();
     await page.locator(".bubble").filter({ hasText: "翻页时的新消息" }).waitFor();
-    assert.equal(await page.locator(".messages section").count(), 20);
+    assert.equal(await page.locator(".messages [data-slot=message]").count(), 20);
   } finally { await ctx.close(); }
 });
 
@@ -835,7 +838,7 @@ test("官方式附件缩略图可预览和单独删除，新聊天使用简洁�
     await page.goto(url);
     await page.getByRole("button", { name: "确认是否为 Codex", exact: true }).first().click();
     await page.locator(".bubble").waitFor();
-    const border = await page.locator(".newChat").evaluate(element => ({ width: getComputedStyle(element).borderTopWidth, color: getComputedStyle(element).borderTopColor }));
+    const border = await page.getByRole("button", { name: "新建会话", exact: true }).evaluate(element => ({ width: getComputedStyle(element).borderTopWidth, color: getComputedStyle(element).borderTopColor }));
     assert.equal(border.width, "0px");
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
     await page.locator('input[type="file"]').setInputFiles([{ name: "缩略图.png", mimeType: "image/png", buffer: png }, { name: "文档.txt", mimeType: "text/plain", buffer: Buffer.from("文字附件") }]);
@@ -1024,7 +1027,7 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
     for (const width of [1912, 1280, 390, 320]) {
       await page.setViewportSize({ width, height: 922 });
       const composer = await page.locator("[data-composer]").boundingBox();
-      const body = await page.locator(".messages > section").first().boundingBox();
+      const body = await page.locator(".messages [data-slot=message]").first().boundingBox();
       assert.ok(Math.abs(composer.x - body.x) < 1 && Math.abs(composer.width - body.width) < 1);
       const permission = await page.getByRole("button", { name: /^访问模式，当前/ }).boundingBox();
       const model = await page.getByRole("button", { name: /^选择运行器和模型/ }).boundingBox();
@@ -1104,12 +1107,12 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     await page.getByRole("textbox", { name: "消息" }).fill("活动记录测试");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const activity = page.locator('[data-slot="run-activity"]');
-    const summary = activity.locator(':scope > [data-slot="collapsible"] > button');
-    await activity.locator('[aria-busy="true"]').waitFor();
-    assert.equal(await summary.getAttribute("data-state"), "closed");
-    assert.equal(await activity.locator(".shimmer").evaluate(element => [getComputedStyle(element).animationName, getComputedStyle(element, "::before").animationName].some(name => name !== "none")), true);
+    const summary = activity.locator(':scope > div > button[aria-controls]');
+    await activity.locator(':scope > [aria-busy="true"]').waitFor();
+    assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    assert.equal(await activity.locator(".beui-text-shimmer").evaluate(element => [getComputedStyle(element).animationName, getComputedStyle(element, "::before").animationName].some(name => name !== "none")), true);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    assert.equal(await activity.locator(".shimmer").evaluate(element => getComputedStyle(element, "::before").animationPlayState), "paused");
+    assert.equal(await activity.locator(".beui-text-shimmer").evaluate(element => getComputedStyle(element).animationName), "none");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     assert.equal(await page.locator("[data-slot=terminal-block]").count(), 0);
     await page.getByRole("region", { name: "本轮原生文件变更" }).waitFor();
@@ -1157,16 +1160,11 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     }
     await turnDialog.getByRole("button", { name: "关闭", exact: true }).click();
     await summary.click();
-    assert.equal(await summary.getAttribute("data-state"), "open");
+    assert.equal(await summary.getAttribute("aria-expanded"), "true");
     await activity.getByText("我会先检查项目，再运行构建。", { exact: true }).waitFor();
     if (agent === "codex") {
-      assert.equal(await activity.getByRole("progressbar", { name: "执行计划进度" }).getAttribute("aria-valuenow"), "100");
-      const timeline = activity.locator('[data-slot="tool-timeline"]');
-      assert.match(await timeline.innerText(), /3 步.*1 个文件变更/s);
-      await timeline.getByRole("button", { name: "查看变更 /demo/example.ts", exact: true }).click();
-      const fileDialog = page.getByRole("dialog", { name: "文件变更 /demo/example.ts", exact: true });
-      await fileDialog.locator('[data-slot="code-diff"]').getByText("const ready = true;", { exact: true }).waitFor();
-      await fileDialog.getByRole("button", { name: "关闭", exact: true }).click();
+      await activity.getByText("已完成 2/2 步", { exact: true }).waitFor({ state: "attached" });
+      assert.match(await summary.innerText(), /3 步.*1 个文件变更/);
       const diff = activity.getByRole("button", { name: /修改文件/ }); await diff.click();
       await page.getByRole("dialog").locator('[data-slot="code-diff"]').getByText("const ready = true;", { exact: true }).waitFor();
       await page.keyboard.press("Escape");
@@ -1176,14 +1174,14 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     await activity.locator("[data-slot=terminal-block]").getByText(/build output/).waitFor();
     await activity.locator('[data-slot="terminal-block"]').getByText("exit 0", { exact: true }).waitFor();
     await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().iterations)).map(animation => animation.finished.catch(() => {}))));
-    const panel = activity.locator(':scope > [data-slot="collapsible"] > [data-slot="collapsible-content"]');
+    const panel = activity.locator('[role=region]').first();
     assert.ok(await panel.evaluate(element => element.scrollHeight <= element.clientHeight + 1));
     await summary.click();
     await page.locator(".commandRecord").waitFor({ state: "hidden" });
     await page.locator(".assistantMessage .markdown").filter({ hasText: /测试回复/ }).waitFor();
     await page.reload();
     await summary.waitFor();
-    assert.equal(await summary.getAttribute("data-state"), "closed");
+    assert.equal(await summary.getAttribute("aria-expanded"), "false");
     await changes.waitFor();
     await file.waitFor();
     assert.equal(await folder.getAttribute("aria-expanded"), "true");
@@ -1191,7 +1189,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     assert.equal(await page.locator("[data-slot=terminal-block]").count(), 0);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await summary.click();
-    assert.equal(await activity.locator('[data-slot="collapsible-content"]').first().evaluate(element => getComputedStyle(element).animationName), "none");
+    assert.equal(await activity.locator('[role=region]').first().evaluate(element => getComputedStyle(element).animationName), "none");
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
@@ -1246,7 +1244,7 @@ test("错误卡重试与停止后继续接入 CLI，保留原始回答和输入�
     await page.getByRole("button", { name: "停止生成", exact: true }).click();
     await page.locator('[data-slot="stopped-run"]').getByRole("button", { name: "继续回答", exact: true }).click();
     await page.locator(".bubble").getByText("请继续刚才未完成的工作。", { exact: true }).waitFor();
-    await page.locator(".messages section").last().getByText("测试回复 · effort:low", { exact: true }).waitFor();
+    await page.locator(".messages [data-slot=message]").last().getByText("测试回复 · effort:low", { exact: true }).waitFor();
     const desk = await (await page.request.get(url + "/api/desk")).json();
     const session = desk.sessions.find(session => session.id === new URL(page.url()).hash.slice(1));
     assert.equal(session.messages[1].runStatus, "error");
@@ -1267,7 +1265,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 工具执行期间增量显�
     await page.getByRole("textbox", { name: "消息" }).fill("活动记录测试");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const activity = page.locator('[data-slot="run-activity"]');
-    await activity.locator(':scope > [data-slot="collapsible"] > button').click();
+    await activity.locator(':scope > div > button[aria-controls]').click();
     await activity.getByRole("button", { name: agent === "codex" ? "npm run build" : /bash.*npm run build/ }).click();
     const terminal = activity.locator('[data-slot="terminal-block"]');
     await terminal.getByText("正在检查依赖…", { exact: true }).waitFor();
@@ -1442,7 +1440,7 @@ test("刷新和重新打开长会话定位末尾，手动上翻不被内容变�
     await atBottom(); await page.reload(); await atBottom();
     await page.locator(".messages").evaluate(el => { el.scrollTop = 0; });
     await page.waitForFunction(() => document.querySelector(".messages")?.scrollTop === 0);
-    await page.locator(".messages section").last().evaluate(el => { el.style.paddingBottom = "180px"; });
+    await page.locator(".messages [data-slot=message]").last().evaluate(el => { el.style.paddingBottom = "180px"; });
     await page.waitForTimeout(100);
     assert.equal(await page.locator(".messages").evaluate(el => el.scrollTop), 0);
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
@@ -1644,7 +1642,7 @@ for (const live of [true, false]) test("Codex 异步选项在" + (live ? "运行
     } });
     const session = (await response.json()).sessions[0];
     await page.goto(url + "/#" + session.id);
-    const choice = page.getByRole("button", { name: "先定规范", exact: true });
+    const choice = page.getByRole("radio", { name: "先定规范", exact: true });
     await choice.waitFor();
     await page.reload();
     await choice.click();
@@ -1683,10 +1681,10 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生提问刷新可恢复�
       await page.reload();
       await request.waitFor();
       if (approved === null) {
-        await request.getByRole("button", { name: /SQLite/ }).click();
+        await request.getByRole("radio", { name: /SQLite/ }).click();
         if (agent === "codex") {
           await request.getByRole("button", { name: "下一题" }).click();
-          await request.getByRole("textbox", { name: "补充回答" }).fill("ThinDesk");
+          await request.getByRole("textbox", { name: "输入项目名称" }).fill("ThinDesk\n工作台");
         }
         await request.getByRole("button", { name: "提交回答" }).click();
       } else await request.getByRole("button", { name: approved ? "允许本次" : "拒绝", exact: true }).click();
@@ -1695,7 +1693,10 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生提问刷新可恢复�
       const reply = current.messages.at(-1);
       assert.equal(reply.runStatus, "complete");
       assert.equal(reply.requests[0].status, "answered");
-      if (approved === null) assert.match(reply.text, /SQLite/);
+      if (approved === null) {
+        assert.match(reply.text, /SQLite/);
+        if (agent === "codex") assert.equal(reply.requests[0].answers.name, "ThinDesk\n工作台");
+      }
       else assert.ok(reply.text.includes(agent === "codex" ? (approved ? 'accept' : 'decline') : '"confirmed":' + approved));
       const stale = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: { action: "respond", session: session.id, message: reply.id, request: reply.requests[0].id, approved: true } });
       assert.equal(stale.status(), 409);

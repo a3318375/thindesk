@@ -11,7 +11,7 @@ html {
   --blue: var(--accent-foreground);
   --code-font: ui-monospace, SFMono-Regular, Consolas, monospace;
   font:
-    14px/1.5 ui-sans-serif,
+    100%/1.5 ui-sans-serif,
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
@@ -77,8 +77,8 @@ html {
     line-height: 20px;
   }
 }
-input,
-textarea,
+input:where(:not([data-composer] *, .agentRequest *)),
+textarea:where(:not([data-composer] *)),
 select {
   border: 1px solid var(--line);
   background: var(--bg);
@@ -93,13 +93,14 @@ select {
 }
 .sidebar {
   position: relative;
-  flex: 0 0 var(--sidebar);
-  width: var(--sidebar);
+  flex: 1;
+  width: 100%;
+  min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   padding: 6px 8px;
-  background: var(--side);
+  background: var(--bg);
 
   user-select: none;
 }
@@ -135,30 +136,12 @@ select {
   gap: 0;
   color: var(--muted);
 }
-.newChat {
-  padding: 8px 12px;
-  margin: 0;
-  height: 38px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  background: transparent;
-  border: 0;
-  border-radius: 10px;
-  line-height: 22px;
-}
 .sidebar nav {
   display: grid;
   gap: 2px;
   margin: 10px 0 8px;
 }
-.sidebar nav button,
-.workspaceList button,
-.settingsEntry {
+.workspaceList button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -169,9 +152,6 @@ select {
   text-align: left;
   padding: 7px 12px;
   white-space: nowrap;
-}
-.sidebar nav button.selected {
-  background: var(--hover);
 }
 .workspaceHeading {
   height: 42px;
@@ -220,11 +200,6 @@ select {
 .sessionChannel[data-channel="web"] svg {
   color: var(--secondary-label);
 }
-.settingsEntry {
-  height: 32px;
-  margin: 4px 0;
-  gap: 8px;
-}
 .resizer {
   position: absolute;
   left: calc(var(--sidebar) - 4px);
@@ -235,37 +210,6 @@ select {
   z-index: 1;
   touch-action: none;
 }
-.compact nav span:not(.ui-icon),
-.compact .settingsEntry span:not(.ui-icon),
-.compact .workspaceList span:not(.ui-icon),
-.compact .workspaceList .sessionRow,
-.compact .workspaceHeading > span,
-.compact .logo strong,
-.compact .newChat span:not(.ui-icon) {
-  display: none;
-}
-.compact .logo {
-  padding: 0;
-  justify-content: center;
-}
-.compact .logo > button:first-child {
-  display: none;
-}
-.compact .workspaceHeading {
-  height: auto;
-  flex-direction: column;
-  padding: 0;
-}
-.compact .newChat {
-  margin: 0;
-}
-.compact .workspaceList button {
-  justify-content: center;
-}
-.compact nav button,
-.compact .settingsEntry {
-  justify-content: center;
-}
 main {
   position: relative;
   flex: 1;
@@ -275,7 +219,7 @@ main {
 }
 .conversation {
   container-type: inline-size;
-  --conversation-width: clamp(680px, 64cqw, 920px);
+  --conversation-width: 48rem;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -682,26 +626,7 @@ main {
   left: 12px;
   z-index: 1;
 }
-.drawerMask {
-  position: fixed;
-  inset: 0;
-  background: #0004 !important;
-  z-index: 3;
-}
 @media (max-width: 767px) {
-  .sidebar {
-    position: absolute;
-    z-index: 4;
-    inset: 0 auto 0 0;
-    width: min(var(--sidebar), 90vw);
-    transform: translateX(-101%);
-    visibility: hidden;
-    transition: transform 0.18s ease;
-  }
-  .drawerOpen .sidebar {
-    visibility: visible;
-    transform: none;
-  }
   .settingsGrid {
     grid-template-columns: 110px 1fr;
   }
@@ -1054,11 +979,6 @@ kbd {
   font-size: 12px;
   color: var(--muted);
 }
-.compact .workspaceList .sessionOverflow,
-.compact .workspaceList .sessionLine,
-.compact .workspaceList button[aria-expanded] > svg:first-child {
-  display: none;
-}
 
 .agentSettings section {
   margin: 18px 0;
@@ -1139,9 +1059,6 @@ kbd {
 .folderHeading:focus-within .newInFolder {
   visibility: visible;
 }
-.compact .folderHeading .newInFolder {
-  display: none;
-}
 @media (hover: none) {
   .workspaceList .newInFolder {
     visibility: visible;
@@ -1175,9 +1092,7 @@ kbd {
   justify-content: flex-start;
   gap: 9px;
 }
-.sidebar nav button,
-.workspaceList button,
-.settingsEntry {
+.workspaceList button {
   justify-content: flex-start;
 }
 .sidebar .sessionRow {
@@ -1484,12 +1399,6 @@ kbd {
   margin: 0 0 14px;
   gap: 2px;
 }
-.sidebarPrimary .newChat,
-.sidebarPrimary .settingsEntry {
-  height: 38px;
-  margin: 0;
-  gap: 10px;
-}
 .sidebar .workspaceHeading {
   padding: 4px 5px 4px 12px;
 }
@@ -1522,16 +1431,6 @@ kbd {
   margin: 8px 12px;
   font-size: 12px;
   color: var(--muted);
-}
-.compact .workspaceList {
-  display: none;
-}
-.compact .sidebarPrimary button {
-  padding: 0;
-  justify-content: center;
-}
-.compact .settingsEntry span {
-  display: none;
 }
 .conversation:not(.hasThread) .recentSessions {
   width: min(100%, var(--conversation-width));
@@ -1566,4 +1465,18 @@ kbd {
 
 .sidebarPrimary button[aria-current="page"] {
   background: var(--hover);
+}
+
+
+/* Chat App occupies the available viewport. The upstream sidebar owns its mobile sheet. */
+body { font-size: 14px; --sidebar-width-mobile: 18rem; }
+.frame { border-radius: 0; border: 0; }
+.hasThread .seat { padding: .75rem; border-top: 1px solid var(--border); }
+.sidebarClosed .threadHead { padding-left: 52px; }
+.threadHead { border-bottom: 1px solid var(--border); }
+.agentRequest { width: 100%; }
+[data-composer] .ui-icon-button { width: 2rem; height: 2rem; min-height: 2rem; }
+@media (max-width: 550px) {
+  [data-composer] .modelTrigger { max-width: 100px; padding-inline: 2px; }
+  [data-composer] .modelTrigger > svg:first-child { display: none; }
 }

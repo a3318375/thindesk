@@ -52,14 +52,15 @@
 
 ## 前端边界
 
-- `app/main.tsx`：页面／会话装配、请求和 SSE 状态合并。
+- `packages/ui` 是 npm workspace 中的私有源码包。前端通过 `@thindesk/ui` 使用聊天外壳、消息、输入、活动、计划和问答。包内组件只接收数据和回调。
+- `app/main.tsx` 装配 beUI ChatApp、侧栏与主区域，并合并请求和 SSE 状态。
 - `features/workspace/`：Projects／Recent、现有项目选择、会话菜单。
 - `features/composer/`：输入、权限、模型、命令和逐模型思考强度；`components/assistant-ui/elements/message-queue.tsx` 采用官方 Message Queue 的编号列表和队列原语，连接持久队列的补充、取消和恢复操作。
 - `conversation/AssistantProvider.tsx`：ExternalStoreRuntime、草稿、附件、模型和队列适配。
 - `Thread.tsx`：历史分页、上下文显示、自动滚动与手动上翻。
-- `TranscriptMessage.tsx`：消息、操作、错误与恢复入口。`AgentRequests.tsx` 在折叠区外展示 QuestionFlow 和授权卡，向 respond 操作回传，完成回执由服务端请求状态决定。
-- `Activity.tsx`：RunActivity 和执行时间线。`ToolOutput.tsx`：按需获取日志和 patch，复用 TerminalBlock／CodeDiff。
-- `TurnChanges.tsx`：用 assistant-ui File Tree 按目录展示本轮有原生差异的文件，文件行与标题显示累计增删，目录可折叠，位于活动折叠区外。点击文件、时间线文件标签或修改工具记录后，DiffDrawer 在右侧用 CodeDiff 展示原生差异，手机上占满可用宽度。同一文件的多次修改按顺序保留。文档预览与差异共用 RightDrawer。
+- `TranscriptMessage.tsx`：消息、操作、错误与恢复入口。`AgentRequests.tsx` 在折叠区外用 beUI ApprovalCard 呈现分步问题与授权，分别通过 respond 或 answer-question 提交，完成回执由服务端请求状态决定。
+- `Activity.tsx`：beUI AgentActivity 接收真实运行事件，TodoList 接收原生计划。`ToolOutput.tsx`：按需获取日志和 patch，复用 TerminalBlock／CodeDiff。
+- `TurnChanges.tsx`：用 assistant-ui File Tree 按目录展示本轮有原生差异的文件，文件行与标题显示累计增删，目录可折叠，位于活动折叠区外。点击文件或修改工具记录后，DiffDrawer 在右侧用 CodeDiff 展示原生差异，手机上占满可用宽度。同一文件的多次修改按顺序保留。文档预览与差异共用 RightDrawer。
 - `features/insights/`：摘要接口、图表、筛选、估算价格和单会话详情。
 - `features/panels/`：附件预览、个人助手 IM、任务配置和实验界面。`DocumentPreview.tsx` 提供右侧文件阅读抽屉。聊天正文、执行过程和 Markdown 文件预览共用 FileLink，网页链接在新标签页打开，抽屉内的相对文件链接以当前文档目录解析。
 

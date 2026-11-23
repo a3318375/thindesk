@@ -1,3 +1,4 @@
+import { ChatApp, AnimatedSidebarInset } from "@thindesk/ui";
 import { DocumentLinks } from "../features/panels/DocumentPreview";
 import { reconcileDesk } from "../api/reconcileDesk";
 import { AssistantProvider } from "../features/conversation/AssistantProvider";
@@ -60,10 +61,10 @@ function App() {
   const [viewport, setViewport] = useState(innerWidth),
     [drawer, setDrawer] = useState(false),
     [compact, setCompact] = useState(
-      innerWidth < 1024 || localStorage.getItem("mini") === "true",
+      localStorage.getItem("mini") === "true",
     ),
     [width, setWidth] = useState(
-      Number(localStorage.getItem("sidebar")) || 280,
+      Number(localStorage.getItem("sidebar")) || 272,
     );
   const [prefs, setPrefs] = useState<Preferences>(() =>
     JSON.parse(localStorage.getItem("preferences") || "{}"),
@@ -340,29 +341,27 @@ function App() {
       }}
     >
       <TextContext.Provider value={textFor(prefs["语言"] || "中文")}>
-        <div
-          className={"frame" + (drawer ? " drawerOpen" : "")}
+        <ChatApp
+          className={"frame rounded-none border-0" + (collapsed ? " sidebarClosed" : "")}
+          sidebarWidth={width === 272 ? "17rem" : width + "px"}
+          open={!compact} openMobile={drawer}
+          onOpenChange={open => { setCompact(!open); localStorage.setItem("mini", String(!open)); }}
+          onOpenMobileChange={setDrawer}
+          labels={{ label: "导航", close: "关闭侧边栏", toggle: "展开或收起侧边栏" }}
           style={
             {
-              "--sidebar": (collapsed ? 56 : width) + "px",
+              "--sidebar": width + "px",
               "--message-size": (prefs["字号大小"] || 16) + "px",
             } as CSSProperties
           }
         >
-          {mobile && drawer && (
-            <button
-              className="drawerMask"
-              aria-label="关闭侧边栏"
-              onClick={toggle}
-            />
-          )}
           <Sidebar
             active={session}
             act={update}
             desk={desk}
             collapsed={collapsed}
             toggle={toggle}
-            pick={() => setDialog("workspace")}
+            pick={() => { setDrawer(false); setDialog("workspace"); }}
             select={openSession}
             menu={menu}
             personal={() => {
@@ -371,7 +370,7 @@ function App() {
                 if (assistant) openSession(assistant);
               }).catch(e => setError(e.message));
             }}
-            settings={() => setDialog("settings")}
+            settings={() => { setDrawer(false); setDialog("settings"); }}
             newChat={newChat}
             deleted={(id) => {
               if (location.hash.slice(1) === id) newChat();
@@ -391,13 +390,13 @@ function App() {
                 }
               }}
               onDoubleClick={() => {
-                setWidth(280);
+                setWidth(272);
                 localStorage.removeItem("sidebar");
               }}
             />
           )}
-          <main>
-            {mobile && (
+          <AnimatedSidebarInset className="min-h-0">
+            {(mobile || collapsed) && (
               <Button
                 variant="ghost"
                 className="drawerToggle iconButton"
@@ -534,7 +533,7 @@ function App() {
             ) : (
               <Insights desk={desk} back={() => navigate("会话")} select={openSession} />
             )}
-          </main>
+          </AnimatedSidebarInset>
           {page === "会话" && activeFolder && inspect && (
             <Inspector
               key={activeFolder}
@@ -583,7 +582,7 @@ function App() {
               </Button>
             </div>
           )}
-        </div>
+        </ChatApp>
       </TextContext.Provider>
     </AssistantProvider>
   );

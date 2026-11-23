@@ -4,8 +4,8 @@
   --composer-border: #bdbdbc;
   --composer-muted: #7a7a74;
   --composer-placeholder: #7f7f79;
-  --background: #fff;
-  --foreground: #171717;
+  --background: oklch(99% 0 0);
+  --foreground: oklch(15% 0 0);
   --sidebar-background: #f9f9f9;
   --muted-foreground: #737373;
   --faint-foreground: #a3a3a3;
@@ -20,8 +20,8 @@
   --composer-border: #4a4a4a;
   --composer-muted: #aaa;
   --composer-placeholder: #999;
-  --background: #212121;
-  --foreground: #ececec;
+  --background: #151515;
+  --foreground: oklch(96% 0 0);
   --sidebar-background: #171717;
   --muted-foreground: #aaa;
   --faint-foreground: #777;
@@ -29,4 +29,22 @@
   --muted-background: #2f2f2f;
   --hover-background: #383838;
   --accent-foreground: #ececec;
+}
+
+/* beUI Current, as used by the upstream Chat App. */
+[data-slot="sidebar-wrapper"], [data-mobile="true"][role="dialog"] {
+  font-family: "Geist Variable", system-ui, sans-serif;
+  --code-font: "Geist Mono Variable", ui-monospace, monospace;
+  --border: oklch(15% 0 0 / 0.06);
+  --muted-foreground: oklch(50% 0 0);
+  --primary: #0285f7;
+  --primary-foreground: #fff;
+  --border-strong: oklch(15% 0 0 / 0.12);
+  --muted-background: oklch(97% 0 0);
+}
+[data-theme="dark"] :is([data-slot="sidebar-wrapper"], [data-mobile="true"][role="dialog"]) {
+  --border: rgb(255 255 255 / 0.05);
+  --muted-foreground: oklch(62% 0 0);
+  --muted-background: #1c1c1c;
+  --border-strong: rgb(255 255 255 / 0.1);
 }

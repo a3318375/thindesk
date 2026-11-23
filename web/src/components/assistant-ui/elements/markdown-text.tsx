@@ -1,8 +1,6 @@
 import { FileLink } from "../../../features/panels/DocumentPreview";
 "use client";
 
-import "@assistant-ui/react-markdown/styles/dot.css";
-
 import {
   MarkdownTextPrimitive,
   type MarkdownTextPrimitiveProps,
