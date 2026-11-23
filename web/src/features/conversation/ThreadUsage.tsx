@@ -1,7 +1,36 @@
+import { MotionButton } from "@thindesk/ui";
 import { Button } from "../../components/ui";
 import type { Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
 import { compact, tokensOf, turnsOf } from "../usage";
+
+export function ContextUsageButton({
+  usage,
+  onClick,
+}: {
+  usage: Session["tokenUsage"];
+  onClick: () => void;
+}) {
+  const capacity = usage?.modelContextWindow;
+  const tokens = usage?.last?.totalTokens;
+  const percent = capacity && tokens !== undefined
+    ? Math.round((tokens / capacity) * 100)
+    : undefined;
+  const label = percent === undefined ? "上下文占用暂无数据" : `上下文已用 ${percent}%`;
+  return (
+    <MotionButton
+      size="sm"
+      variant="ghost"
+      className="gap-1.5 px-2 text-xs tabular-nums text-muted-foreground"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <i aria-hidden="true" className="contextGauge" />
+      {percent === undefined ? "—" : `${percent}%`}
+    </MotionButton>
+  );
+}
 
 export function ThreadUsage({
   session,
@@ -24,8 +53,6 @@ export function ThreadUsage({
   const cached = actual?.total.cachedInputTokens ?? usage?.cached ?? 0;
   const input = actual?.total.inputTokens ?? tokens;
   const hit = input ? Math.round((100 * cached) / input) : 0;
-  const contextWindow = actual?.modelContextWindow;
-  const contextTokens = actual?.last.totalTokens;
   return (
     <footer className="threadUsage" aria-label="会话统计">
       <details name="thread-stat">
@@ -49,17 +76,6 @@ export function ThreadUsage({
           {compact(tokens)} tok · 缓存命中 {hit}%
         </Button>
       )}
-      <Button
-        variant="ghost"
-        className="usageContextButton"
-        aria-label="上下文占用情况"
-        onClick={openInsights}
-      >
-        <i aria-hidden="true" className="contextGauge" />
-        {contextWindow && contextTokens !== undefined
-          ? Math.round((contextTokens / contextWindow) * 100) + "%"
-          : "—"}
-      </Button>
     </footer>
   );
 }

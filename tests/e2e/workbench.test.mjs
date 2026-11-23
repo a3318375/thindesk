@@ -635,7 +635,7 @@ test("Codex 会话可中断、刷新、续聊，另一浏览器能看到回复",
     await second.locator(".threadUsage").getByText(/1.5.*tok/).waitFor();
     assert.equal((await desk()).tokenUsage.total.totalTokens, 1500);
     await second.reload();
-    await second.locator(".threadUsage").getByText("15%", { exact: true }).waitFor();
+    await second.locator(".threadHead").getByRole("button", { name: "上下文已用 15%" }).waitFor();
   }finally{await other.close();await ctx.close();}
 });
 
@@ -1530,7 +1530,15 @@ test("底部统计打开完整洞察，按模型计价、筛选与返回保留�
     await insights.getByRole("button", { name: "返回会话", exact: true }).click();
     assert.equal(await input.inputValue(), "保留未发出的草稿");
     await page.getByRole("button", { name: "移除 草稿附件.txt", exact: true }).waitFor();
-    await page.getByRole("button", { name: "上下文占用情况", exact: true }).click();
+    await page.setViewportSize({ width: 320, height: 844 });
+    const header = page.locator(".threadHead");
+    const gauge = header.getByRole("button", { name: "上下文已用 15%", exact: true });
+    const gaugeBox = await gauge.boundingBox();
+    const titleBox = await header.locator('[data-slot="chat-title"]').boundingBox();
+    const menuBox = await header.getByRole("button", { name: "会话操作" }).boundingBox();
+    assert.ok(titleBox.width > 0 && titleBox.x + titleBox.width <= gaugeBox.x);
+    assert.ok(gaugeBox.x + gaugeBox.width <= menuBox.x && menuBox.x + menuBox.width <= 320);
+    await gauge.click();
     await insights.getByText("Token 统计", { exact: true }).waitFor();
   } finally { await page.close(); }
 });

@@ -39,7 +39,7 @@ import { Picker } from "../features/workspace/Picker";
 import { Composer } from "../features/composer/Composer";
 import { Settings, type Preferences } from "../features/settings/Settings";
 import { Jobs } from "../features/panels/Jobs";
-import { ThreadUsage } from "../features/conversation/ThreadUsage";
+import { ContextUsageButton, ThreadUsage } from "../features/conversation/ThreadUsage";
 import { Insights } from "../features/insights/Insights";
 import { Inspector } from "../features/panels/Inspector";
 const Thread = lazy(() =>
@@ -295,9 +295,12 @@ function App() {
     return () => document.removeEventListener("keydown", listen);
   });
   const toggleLabel = mobile || collapsed ? "打开侧边栏" : "收起侧边栏";
+  const openInsights = () => navigate("上下文洞察");
   const headerActions = (
     <>
-      {" "}
+      {hasMessages && current && (
+        <ContextUsageButton usage={current.tokenUsage} onClick={openInsights} />
+      )}
       {hasMessages && (
         <MotionButton
           size="icon"
@@ -599,7 +602,7 @@ function App() {
                 {hasMessages && current && (
                   <ThreadUsage
                     session={current}
-                    openInsights={() => navigate("上下文洞察")}
+                    openInsights={openInsights}
                   />
                 )}
               </div>
