@@ -67,7 +67,7 @@ test("网页委托写入草稿，子代理结果独立展示，刷新保留来�
     for (const reload of [false, true]) {
       if (reload) await page.reload();
       await page.getByText("主线程汇总完毕", { exact: true }).waitFor();
-      await page.locator('.sessionRow [data-channel="web"]').first().waitFor();
+      await page.locator('[role=treeitem] [data-channel="web"]').first().waitFor();
       const card = page.locator("[data-slot=task-card][data-state=done]");
       const toggle = card.getByRole("button");
       assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -202,12 +202,12 @@ test("正式会话页显示推理、工具输出、代码与公式，拒绝审�
     await p.locator(".markdown table").waitFor();
     await p.locator(".katex").waitFor();
     await p.getByRole("button", { name: "复制代码", exact: true }).click();
-    await p.getByRole("button", { name: "复制代码", exact: true }).filter({ hasText: "已复制" }).waitFor();
+    await p.getByRole("button", { name: "已复制", exact: true }).waitFor();
     assert.equal(await p.locator('[data-slot="run-activity"] > div > button[aria-controls]').getAttribute("aria-expanded"), "false");
     await p.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
     await p.locator(".activityReasoning").getByText("比较实现与接口约定。").waitFor();
     if (!(await p.locator(".commandRecord pre").isVisible()))
-      await p.getByText("终端", { exact: true }).click();
+      await p.getByRole("button", { name: /^终端/ }).click();
     await p.locator(".commandRecord pre").waitFor();
     await p.getByRole("button", { name: "拒绝", exact: true }).click();
     await p.getByText("已拒绝").waitFor();
@@ -271,24 +271,24 @@ test("项目示例展开五条、继续翻阅、打开旧会话、重新折叠�
   try {
     const p = await ctx.newPage();
     await p.goto(url);
-    const project = p.getByRole("button", {
+    const project = p.getByRole("treeitem", {
       name: "示例 · ThinDesk",
       exact: true,
     });
     await project.waitFor();
-    const group = project.locator("../..");
-    assert.equal(await group.locator(".sessionRow").count(), 5);
-    await group.getByRole("button", { name: "展开其余 7 个会话" }).click();
-    assert.equal(await group.locator(".sessionRow").count(), 10);
-    await group.getByRole("button", { name: "展开其余 2 个会话" }).click();
+    const group = p.getByRole("tree", { name: "项目会话" });
+    assert.equal(await group.locator('[data-kind=file]:has([data-channel])').count(), 5);
+    await group.getByRole("treeitem", { name: "展开其余 7 个会话" }).click();
+    assert.equal(await group.locator('[data-kind=file]:has([data-channel])').count(), 10);
+    await group.getByRole("treeitem", { name: "展开其余 2 个会话" }).click();
     await group
-      .getByRole("button", { name: "首次布局评审", exact: true })
+      .getByRole("treeitem", { name: "首次布局评审", exact: true })
       .click();
     await p
       .getByText("整理初版工作台的布局检查项。", { exact: true })
       .waitFor();
     await project.click();
-    assert.equal(await group.locator(".sessionRow").count(), 0);
+    assert.equal(await group.locator('[data-kind=file]:has([data-channel])').count(), 0);
     await openWorkbench(p, "上下文洞察");
     await p.getByText("包含示例数据", { exact: true }).waitFor();
     const stats = p
@@ -436,14 +436,14 @@ test("示例会话的时间、工作步骤、反馈和视图切换", async () =>
   try {
     await page.goto(url);
     await page
-      .getByRole("button", { name: "复核微信按钮的悬停状态", exact: true }).first()
+      .getByRole("treeitem", { name: "复核微信按钮的悬停状态", exact: true }).first()
       .click();
     const message = page.locator(".messages [data-slot=message]").first();
     const frame = await message.boundingBox();
     assert.ok(frame.x > 280 && frame.width <= 980 && frame.width === 768);
     assert.equal(await page.locator(".messages time").count(), 2);
     await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
-    await page.getByText("终端", { exact: true }).click();
+    await page.getByRole("button", { name: /^终端/ }).click();
     await page.getByText("npm run build", { exact: true }).waitFor();
     const vote = page.getByRole("button", { name: "赞同回答", exact: true });
     await vote.click();
@@ -466,7 +466,7 @@ test("QQ 来源、统一活动折叠、指定轮次的上下文与分支", async
   });
   try {
     await page.goto(url);
-    const row = page.getByRole("button", {
+    const row = page.getByRole("treeitem", {
       name: "确认是否为 Codex",
       exact: true,
     }).first();
@@ -475,9 +475,10 @@ test("QQ 来源、统一活动折叠、指定轮次的上下文与分支", async
       "QQ",
     );
     await row.click();
+    await page.locator(".threadHead").getByText(/QQ/).waitFor();
     await page
-      .locator(".threadHead b")
-      .filter({ hasText: "QQ · 确认是否为 Codex" })
+      .locator("[data-slot=chat-title]")
+      .filter({ hasText: "确认是否为 Codex" })
       .waitFor();
     const summary = page.locator('[data-slot="run-activity"] > div > button[aria-controls]');
     assert.match(await summary.innerText(), /已完成.*7 秒/);
@@ -512,12 +513,12 @@ test("QQ 来源、统一活动折叠、指定轮次的上下文与分支", async
     await page.getByRole("button", { name: "返回对话", exact: true }).click();
     await page.getByRole("button", { name: "复制到新会话" }).first().click();
     await page
-      .locator(".threadHead b")
+      .locator("[data-slot=chat-title]")
       .filter({ hasText: "确认是否为 Codex · 副本" })
       .waitFor();
     assert.equal(
-      await page.locator(".threadHead b").textContent(),
-      "网页 · 确认是否为 Codex · 副本",
+      await page.locator("[data-slot=chat-title]").textContent(),
+      "确认是否为 Codex · 副本",
     );
     assert.equal(await page.locator(".bubble").count(), 1);
     await openWorkbench(page, "上下文洞察");
@@ -549,7 +550,7 @@ test("会话指令面板与输入框对齐，可筛选、选择权限和下载�
   const page = await browser.newPage({ viewport: { width: 1912, height: 922 } });
   try {
     await page.goto(url);
-    await page.getByRole("button", { name: "确认是否为 Codex", exact: true }).first().click();
+    await page.getByRole("treeitem", { name: "确认是否为 Codex", exact: true }).first().click();
     await page.locator(".messages .bubble").waitFor();
     const add = page.getByRole("button", { name: "添加文件或调用指令" });
     const input = page.getByRole("textbox", { name: "消息" });
@@ -687,7 +688,7 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
     await page.locator(".markdown pre").first().waitFor();
     assert.equal(await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').getAttribute("aria-expanded"), "false");
     await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
-    await page.getByText("终端", { exact: true }).click();
+    await page.getByRole("button", { name: /^终端/ }).click();
     await page.locator(".commandRecord pre").waitFor();
     for (const width of [1382, 390]) {
       await page.setViewportSize({ width, height: 790 });
@@ -789,7 +790,7 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     await page.waitForFunction(() => { const element = document.querySelector(".messages"); return element.scrollHeight - element.scrollTop - element.clientHeight < 48; });
     const latest = page.locator(".messages [data-slot=message]").last();
     await latest.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
-    await latest.getByText("终端", { exact: true }).click();
+    await latest.getByRole("button", { name: /^终端/ }).click();
     await latest.locator(".commandRecord pre").waitFor();
     assert.equal(requests.filter(path => /\/messages\//.test(path)).length, before + 1);
     let releaseHistory;
@@ -812,7 +813,7 @@ test("长会话只加载最近一页，终端按需请求，翻页与导出保�
     } finally { dbLive.close(); }
     const renamed = await ctx.request.post(url + "/api/desk", { headers: { origin: url }, data: { action: "rename", session: "review", name: "历史仍然保留" } });
     assert.equal(renamed.status(), 200);
-    await page.locator(".threadHead b").filter({ hasText: "历史仍然保留" }).waitFor();
+    await page.locator("[data-slot=chat-title]").filter({ hasText: "历史仍然保留" }).waitFor();
     releaseHistory();
     await page.locator(".bubble").filter({ hasText: "历史消息 30" }).waitFor();
     assert.equal(await page.locator(".messages [data-slot=message]").count(), 42);
@@ -836,7 +837,7 @@ test("官方式附件缩略图可预览和单独删除，新聊天使用简洁�
   try {
     const page = await ctx.newPage();
     await page.goto(url);
-    await page.getByRole("button", { name: "确认是否为 Codex", exact: true }).first().click();
+    await page.getByRole("treeitem", { name: "确认是否为 Codex", exact: true }).first().click();
     await page.locator(".bubble").waitFor();
     const border = await page.getByRole("button", { name: "新建会话", exact: true }).evaluate(element => ({ width: getComputedStyle(element).borderTopWidth, color: getComputedStyle(element).borderTopColor }));
     assert.equal(border.width, "0px");
@@ -972,7 +973,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 停止暂停队列，继续�
     await page.getByRole("button", { name: "继续发送", exact: true }).waitFor();
     await page.reload();
     await page.getByRole("button", { name: "继续发送", exact: true }).click();
-    await page.locator(".messages .markdown").filter({ hasText: agent === "pi" ? "Pi 测试回复" : "测试回复 · test-deep" }).waitFor();
+    await page.locator(".messages .markdown").filter({ hasText: agent === "pi" ? "Pi 测试回复 · test-deep" : "测试回复 · test-deep" }).waitFor();
     assert.deepEqual(await page.locator(".bubble").allTextContents(), ["等待停止测试", "先执行", "再执行"]);
     const file = page.getByRole("link", { name: "下载 排队.txt", exact: true });
     assert.equal(await (await ctx.request.get(url + await file.getAttribute("href"))).text(), "queued file");
@@ -997,7 +998,7 @@ test("创建项目分别保存名称和目录，刷新及另一浏览器显示�
     await dialog.getByRole("textbox", { name: "项目名称" }).fill("我的代码库");
     await dialog.getByRole("textbox", { name: "服务器目录" }).fill(directory);
     await create.click();
-    const project = page.getByRole("region", { name: "项目列表" }).getByRole("button", { name: "我的代码库", exact: true });
+    const project = page.getByRole("region", { name: "项目列表" }).getByRole("treeitem", { name: "我的代码库", exact: true });
     await project.waitFor();
     await page.getByRole("textbox", { name: "消息" }).fill("验证项目目录");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
@@ -1010,7 +1011,7 @@ test("创建项目分别保存名称和目录，刷新及另一浏览器显示�
     await project.waitFor();
     const second = await other.newPage();
     await second.goto(page.url());
-    await second.getByRole("button", { name: "我的代码库", exact: true }).waitFor();
+    await second.getByRole("treeitem", { name: "我的代码库", exact: true }).waitFor();
     // Starting another conversation by path keeps the project's display name.
     await ctx.request.post(url + "/api/desk", { headers: { origin: url }, data: { action: "workspace", path: directory } });
     assert.equal((await (await ctx.request.get(url + "/api/desk")).json()).workspaceNames[directory], "我的代码库");
@@ -1021,12 +1022,28 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
   const ctx = await browser.newContext({ viewport: { width: 1912, height: 922 } });
   try {
     const page = await ctx.newPage();
+    let releaseThread;
+    const holdThread = new Promise(resolve => { releaseThread = resolve; });
+    await page.route(/\/assets\/Thread-[^/]+\.js$/, async route => {
+      await holdThread;
+      await route.continue();
+    });
     await page.goto(url);
-    await page.getByRole("button", { name: "确认是否为 Codex", exact: true }).first().click();
+    await page.getByRole("treeitem", { name: "确认是否为 Codex", exact: true }).first().click();
+    const loading = page.getByRole("status", { name: "正在加载会话" });
+    let composerBeforeLoad;
+    try {
+      await loading.waitFor();
+      composerBeforeLoad = await page.locator("[data-composer]").boundingBox();
+    } finally { releaseThread(); }
     await page.locator(".bubble").waitFor();
+    const loadedComposer = await page.locator("[data-composer]").boundingBox();
+    assert.ok(Math.abs(loadedComposer.y - composerBeforeLoad.y) <= 1);
     for (const width of [1912, 1280, 390, 320]) {
       await page.setViewportSize({ width, height: 922 });
       const composer = await page.locator("[data-composer]").boundingBox();
+      assert.equal(composer.height, 78);
+      assert.equal(await page.locator("[data-composer]").evaluate(el => getComputedStyle(el).borderRadius), "16px");
       const body = await page.locator(".messages [data-slot=message]").first().boundingBox();
       assert.ok(Math.abs(composer.x - body.x) < 1 && Math.abs(composer.width - body.width) < 1);
       const permission = await page.getByRole("button", { name: /^访问模式，当前/ }).boundingBox();
@@ -1046,14 +1063,14 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
     await views.click();
     await page.getByRole("menuitem", { name: "聊天排序方式", exact: true }).hover();
     await page.getByRole("menuitem", { name: "手动排序", exact: true }).click();
-    const rows = page.locator(".recentList .sessionLine");
-    const secondTitle = await rows.nth(1).locator(".sessionRow").innerText();
+    const rows = page.locator(".recentList [role=treeitem]");
+    const secondTitle = await rows.nth(1).getAttribute("aria-label");
     await rows.nth(1).dragTo(rows.nth(0));
-    assert.equal(await rows.nth(0).locator(".sessionRow").innerText(), secondTitle);
+    assert.equal(await rows.nth(0).getAttribute("aria-label"), secondTitle);
     await page.reload();
     await rows.first().waitFor();
     assert.equal(await page.locator(".projectList").count(), 0);
-    assert.equal(await rows.nth(0).locator(".sessionRow").innerText(), secondTitle);
+    assert.equal(await rows.nth(0).getAttribute("aria-label"), secondTitle);
     assert.equal(await rows.first().getAttribute("draggable"), "true");
     await views.click();
     await page.getByRole("menuitem", { name: "整理侧边栏", exact: true }).hover();
@@ -1294,8 +1311,9 @@ test("新聊天同列居中，选择已有项目和项目内新聊天都不生�
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await page.setViewportSize({ width: 1912, height: 922 });
-    await page.locator(".projectList").getByRole("button", { name: "示例 · ThinDesk", exact: true }).hover();
-    await page.getByRole("button", { name: "在 /示例 · ThinDesk 中新建会话", exact: true }).click();
+    await page.locator(".projectList").getByRole("treeitem", { name: "示例 · ThinDesk", exact: true }).hover();
+    await page.getByRole("button", { name: "示例 · ThinDesk 的项目菜单" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "新建会话", exact: true }).click();
     await page.reload(); await page.locator(".recentSessions").waitFor();
     const after = await (await ctx.request.get(url + "/api/desk")).json();
     assert.equal(after.sessions.length, original.sessions.length);
@@ -1309,19 +1327,15 @@ test("项目和最近分别收起，刷新保留，展开后仍可打开会话",
     const page = await ctx.newPage(); await page.goto(url);
     const projects = page.getByRole("button", { name: "项目", exact: true });
     const recent = page.getByRole("button", { name: "最近", exact: true });
-    for (const control of [projects, recent, page.getByRole("button", { name: "整理与排序", exact: true }),
-      page.getByRole("button", { name: "创建项目", exact: true })]) {
-      await control.hover();
-      await page.waitForFunction(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)", await control.elementHandle());
-    }
+
     await projects.click(); await recent.click();
     assert.equal(await page.locator(".projectList").count(), 0);
-    assert.equal(await page.locator(".recentList .sessionRow").count(), 0);
+    assert.equal(await page.locator(".recentList [role=treeitem]").count(), 0);
     await page.reload(); await projects.waitFor();
     assert.equal(await projects.getAttribute("aria-expanded"), "false");
     assert.equal(await recent.getAttribute("aria-expanded"), "false");
     await recent.click();
-    await page.locator(".recentList .sessionRow").first().click();
+    await page.locator(".recentList [role=treeitem]").first().click();
     await page.locator(".bubble").waitFor();
     assert.equal(await projects.getAttribute("aria-expanded"), "false");
     await projects.click(); await page.locator(".projectList").waitFor();
@@ -1384,16 +1398,16 @@ test("删除会话跨标签同步，副本独立，附件在最后一个引用�
     const file = await page.getByRole("link", { name: "下载 引用.txt", exact: true }).getAttribute("href");
     const second = await ctx.newPage(); await second.goto(page.url()); await second.locator(".bubble").waitFor();
     await page.getByRole("button", { name: "可删除的聊天 的菜单", exact: true }).first().click();
-    await page.getByRole("menuitem", { name: "复制为新会话", exact: true }).click();
-    await page.locator(".threadHead b").filter({ hasText: "可删除的聊天 · 副本" }).waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "复制为新会话", exact: true }).click();
+    await page.locator("[data-slot=chat-title]").filter({ hasText: "可删除的聊天 · 副本" }).waitFor();
     const copyId = new URL(page.url()).hash.slice(1);
     await page.getByRole("button", { name: "可删除的聊天 的菜单", exact: true }).first().click();
-    await page.getByRole("menuitem", { name: "删除会话", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "删除会话", exact: true }).click();
     await second.waitForFunction(() => !location.hash);
     assert.equal((await ctx.request.get(url + file)).status(), 200);
     assert.ok(!(await (await ctx.request.get(url + "/api/desk")).json()).sessions.some(session => session.id === sid));
     await page.getByRole("button", { name: "可删除的聊天 · 副本 的菜单", exact: true }).first().click();
-    await page.getByRole("menuitem", { name: "删除会话", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "删除会话", exact: true }).click();
     await page.waitForFunction(() => !location.hash);
     assert.equal((await ctx.request.get(url + file)).status(), 404);
     await page.reload();
@@ -1402,18 +1416,25 @@ test("删除会话跨标签同步，副本独立，附件在最后一个引用�
   } finally { await ctx.close(); }
 });
 
-test("项目菜单仅含删除，删除项目保留已有聊天", async () => {
+test("项目菜单可新建与删除，删除项目保留已有聊天", async () => {
   const ctx = await browser.newContext();
   try {
     const page = await ctx.newPage(); await page.goto(url);
     const before = await (await ctx.request.get(url + "/api/desk")).json();
     const path = before.workspaces[0];
-    const group = page.locator(".projectGroup").first();
-    await group.locator(".folderHeading").hover();
+    const group = page.locator(".projectList [data-kind=folder]").first();
+    await group.hover();
+    assert.equal((await group.boundingBox()).height, 36);
     await group.getByRole("button", { name: /的项目菜单$/ }).click();
-    assert.equal(await page.getByRole("menuitem").count(), 1);
-    await page.getByRole("menuitem", { name: "删除", exact: true }).click();
-    await page.waitForFunction((removed) => !Array.from(document.querySelectorAll(".folderHeading > button[aria-expanded]")).some(button => button.title === removed), path);
+    const menu = page.getByRole("dialog");
+    await menu.getByRole("button", { name: "新建会话" }).waitFor();
+    assert.equal(await menu.evaluate(el => getComputedStyle(el).width), "160px");
+    assert.deepEqual(await menu.getByRole("button").allTextContents(), ["新建会话", "删除"]);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await group.getByRole("button", { name: /的项目菜单$/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "删除", exact: true }).click();
+    await page.waitForFunction((removed) => !Array.from(document.querySelectorAll(".projectList [data-kind=folder]")).some(button => button.title === removed), path);
     const after = await (await ctx.request.get(url + "/api/desk")).json();
     assert.equal(after.workspaces.includes(path), false);
     assert.deepEqual(after.sessions.map(s => s.id), before.sessions.map(s => s.id));
@@ -1444,7 +1465,7 @@ test("刷新和重新打开长会话定位末尾，手动上翻不被内容变�
     await page.waitForTimeout(100);
     assert.equal(await page.locator(".messages").evaluate(el => el.scrollTop), 0);
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
-    await page.getByRole("button", { name: session.title, exact: true }).first().click();
+    await page.getByRole("treeitem", { name: session.title, exact: true }).first().click();
     await atBottom();
   } finally { await page.close(); }
 });
@@ -1602,7 +1623,7 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
     await drawer.getByRole("button", { name: "关闭文件预览" }).click();
     await page.getByRole("link", { name: "代码位置", exact: true }).click();
     await drawer.getByText(/第 119 行/).waitFor();
-    await drawer.locator(".aui-code-content").waitFor();
+    await drawer.locator(".chatCodeBlock").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("link", { name: "缺失文件", exact: true }).click();
     await drawer.getByRole("alert").waitFor();

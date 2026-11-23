@@ -1,93 +1,52 @@
+import { memo } from "react";
+import { ChatCodeBlock } from "@thindesk/ui";
 import { copyText } from "../clipboard";
-import { PrismLight } from "react-syntax-highlighter";
-import {
-  oneDark,
-  oneLight,
-} from "react-syntax-highlighter/dist/esm/styles/prism";
-import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
-import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
-import bash from "react-syntax-highlighter/dist/esm/languages/prism/bash";
-import python from "react-syntax-highlighter/dist/esm/languages/prism/python";
-import jsx from "react-syntax-highlighter/dist/esm/languages/prism/jsx";
-import tsx from "react-syntax-highlighter/dist/esm/languages/prism/tsx";
-import json from "react-syntax-highlighter/dist/esm/languages/prism/json";
-import { Copy, Check } from "lucide-react";
-import { memo, useState, useSyncExternalStore } from "react";
-import { Button } from "../ui";
-import type {
-  SyntaxHighlighterProps,
-  CodeHeaderProps,
-} from "@assistant-ui/react-markdown";
+import type { SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
 
-for (const [name, syntax] of Object.entries({
-  javascript,
-  typescript,
-  jsx,
-  tsx,
-  bash,
-  python,
-  json,
-}))
-  PrismLight.registerLanguage(name, syntax);
-function subscribeTheme(listener: () => void) {
-  const observer = new MutationObserver(listener);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-  return () => observer.disconnect();
-}
+const grammars = {
+  bash: "bash",
+  sh: "bash",
+  shell: "bash",
+  diff: "diff",
+  json: "json",
+  ts: "typescript",
+  typescript: "typescript",
+  tsx: "tsx",
+  js: "javascript",
+  javascript: "javascript",
+  jsx: "jsx",
+  py: "python",
+  python: "python",
+} as const;
+
 export const CodeBlock = memo(function CodeBlock({
   code,
   language,
-}: Pick<SyntaxHighlighterProps, "code" | "language">) {
-  const dark = useSyncExternalStore(
-    subscribeTheme,
-    () => document.documentElement.dataset.theme === "dark",
-    () => false,
-  );
+  streaming = false,
+}: Pick<SyntaxHighlighterProps, "code" | "language"> & {
+  streaming?: boolean;
+}) {
+  const grammar = Object.hasOwn(grammars, language)
+    ? grammars[language as keyof typeof grammars]
+    : "text";
   return (
-    <div className="aui-code-content">
-      {code.length > 16000 ? (
-        <pre>
-          <code>{code}</code>
-        </pre>
-      ) : (
-        <PrismLight
-          language={language || "text"}
-          style={dark ? oneDark : oneLight}
-          wrapLongLines={false}
-          codeTagProps={{
-            style: {
-              display: "block",
-              background: "transparent",
-              font: "inherit",
-            },
-          }}
-        >
-          {code}
-        </PrismLight>
-      )}
+    <div className="chatCodeBlock">
+      <ChatCodeBlock
+        code={code}
+        language={grammar}
+        filename={
+          grammar === "text" && language !== "text" ? language : undefined
+        }
+        showLineNumbers
+        status={streaming ? "streaming" : "complete"}
+        onCopy={() => copyText(code)}
+        labels={{
+          writing: "输出中",
+          ready: "就绪",
+          copy: "复制代码",
+          copied: "已复制",
+        }}
+      />
     </div>
   );
 });
-export function MarkdownCodeHeader({ code, language }: CodeHeaderProps) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="aui-code-header">
-      <span>{language || "text"}</span>
-      <Button
-        variant="ghost"
-        aria-label="复制代码"
-        onClick={async () => {
-          await copyText(code);
-          setCopied(true);
-        }}
-        onBlur={() => setCopied(false)}
-      >
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-        {copied ? "已复制" : "复制代码"}
-      </Button>
-    </div>
-  );
-}

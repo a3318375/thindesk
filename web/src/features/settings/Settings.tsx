@@ -32,7 +32,7 @@ const rows = [
     "Português",
   ],
   ["外观", "", "浅色", "深色", "跟随系统"],
-  ["字号大小", "仅影响会话内容的字号", "16"],
+  ["字号大小", "仅影响会话内容的字号", "14"],
   [
     "工作步骤展示",
     "选择希望看到多少工具调用细节",
@@ -168,7 +168,7 @@ export function Settings({
                         type="number"
                         min="10"
                         max="28"
-                        value={values[key] || 16}
+                        value={values[key] || 14}
                         onChange={(e) => update(key, e.target.value)}
                       />{" "}
                       px

@@ -6,6 +6,8 @@ import {
   MessageHeader,
   MessageBubble,
   MessageBubbleContent,
+  StreamingResponse,
+  type StreamingResponseFeedback,
 } from "@thindesk/ui";
 import { Bot, User } from "lucide-react";
 import { SubagentTasks } from "./SubagentTasks";
@@ -123,7 +125,10 @@ export function TranscriptMessage({
       setRecovering(false);
     }
   };
-  const [vote, setVote] = useState(() => localStorage.getItem("vote/" + m.id));
+  const [vote, setVote] = useState<StreamingResponseFeedback>(() => {
+    const saved = localStorage.getItem("vote/" + m.id);
+    return saved === "up" || saved === "down" ? saved : null;
+  });
   const hasSteps = !!(
     m.reasoning ||
     m.command ||
@@ -204,88 +209,88 @@ export function TranscriptMessage({
                 <>
                   <MessageBubble variant="ghost" className="w-full">
                     <MessageBubbleContent>
-                      <MessagePrimitive.Parts>
-                        {({ part }) =>
-                          part.type === "text" ? <AssistantMarkdown /> : null
+                      <StreamingResponse
+                        status={
+                          running
+                            ? "streaming"
+                            : m.runStatus === "error"
+                              ? "error"
+                              : "complete"
                         }
-                      </MessagePrimitive.Parts>
+                        feedback={vote}
+                        onFeedbackChange={(next) => {
+                          if (next) localStorage.setItem("vote/" + m.id, next);
+                          else localStorage.removeItem("vote/" + m.id);
+                          setVote(next);
+                        }}
+                        announce={false}
+                        onCopy={() => copyText(body)}
+                        labels={{
+                          copy: tr("复制消息"),
+                          copied: tr("已复制"),
+                          helpful: "赞同回答",
+                          notHelpful: "不赞同回答",
+                        }}
+                        actionsClassName="flex-wrap"
+                        extraActions={
+                          showActions && (
+                            <>
+                              {context && (
+                                <MotionButton
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-7 rounded-full aria-pressed:bg-muted"
+                                  aria-label="在上下文视图中查看此轮"
+                                  title="在上下文视图中查看此轮"
+                                  onClick={context}
+                                >
+                                  <Icon name="turn-context" size={16} />
+                                </MotionButton>
+                              )}
+                              {branch && (
+                                <MotionButton
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-7 rounded-full aria-pressed:bg-muted"
+                                  aria-label="复制到新会话"
+                                  title="保留此处以前的记录，另开会话"
+                                  onClick={branch}
+                                >
+                                  <Icon name="branch" size={16} />
+                                </MotionButton>
+                              )}
+                              {turnUsage && (
+                                <details className="turnUsage">
+                                  <summary>
+                                    <Icon name="database" size={16} /> 用量{" "}
+                                    {compact(turnUsage.tokens)} tok
+                                  </summary>
+                                  <div>
+                                    本轮用量（示例）
+                                    <br />
+                                    {turnUsage.tokens.toLocaleString()} Token ·
+                                    缓存命中{" "}
+                                    {Math.round(
+                                      (turnUsage.cached * 100) /
+                                        (turnUsage.tokens || 1),
+                                    )}
+                                    %
+                                  </div>
+                                </details>
+                              )}
+                            </>
+                          )
+                        }
+                      >
+                        <MessagePrimitive.Parts>
+                          {({ part }) =>
+                            part.type === "text" ? <AssistantMarkdown /> : null
+                          }
+                        </MessagePrimitive.Parts>
+                      </StreamingResponse>
                     </MessageBubbleContent>
                   </MessageBubble>
                   <TurnChanges message={m} workspace={workspace} />
-                  {!running && (
-                    <div className="messageActions assistantActions">
-                      <Copy text={body} />
-                      {(["up", "down"] as const).map((direction) => (
-                        <MotionButton
-                          variant="ghost"
-                          size="icon"
-                          className="size-7 rounded-full aria-pressed:bg-muted"
-                          key={direction}
-                          aria-label={
-                            direction === "up" ? "赞同回答" : "不赞同回答"
-                          }
-                          title={direction === "up" ? "赞同回答" : "不赞同回答"}
-                          aria-pressed={vote === direction}
-                          onClick={() => {
-                            const next = vote === direction ? null : direction;
-                            if (next)
-                              localStorage.setItem("vote/" + m.id, next);
-                            else localStorage.removeItem("vote/" + m.id);
-                            setVote(next);
-                          }}
-                        >
-                          <Icon name={"vote-" + direction} size={16} />
-                        </MotionButton>
-                      ))}
-                      {showActions && (
-                        <>
-                          {context && (
-                            <MotionButton
-                              variant="ghost"
-                              size="icon"
-                              className="size-7 rounded-full aria-pressed:bg-muted"
-                              aria-label="在上下文视图中查看此轮"
-                              title="在上下文视图中查看此轮"
-                              onClick={context}
-                            >
-                              <Icon name="turn-context" size={16} />
-                            </MotionButton>
-                          )}
-                          {branch && (
-                            <MotionButton
-                              variant="ghost"
-                              size="icon"
-                              className="size-7 rounded-full aria-pressed:bg-muted"
-                              aria-label="复制到新会话"
-                              title="保留此处以前的记录，另开会话"
-                              onClick={branch}
-                            >
-                              <Icon name="branch" size={16} />
-                            </MotionButton>
-                          )}
-                          {turnUsage && (
-                            <details className="turnUsage">
-                              <summary>
-                                <Icon name="database" size={16} /> 用量{" "}
-                                {compact(turnUsage.tokens)} tok
-                              </summary>
-                              <div>
-                                本轮用量（示例）
-                                <br />
-                                {turnUsage.tokens.toLocaleString()} Token ·
-                                缓存命中{" "}
-                                {Math.round(
-                                  (turnUsage.cached * 100) /
-                                    (turnUsage.tokens || 1),
-                                )}
-                                %
-                              </div>
-                            </details>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
                 </>
               )}
               {!trajectory && !hideReply && !body && (

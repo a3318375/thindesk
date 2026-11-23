@@ -274,7 +274,7 @@ export function Composer(p: Props) {
               <Plus size={16} />
             </MotionButton>
             {p.workspace && (
-              <Button
+              <MotionButton size="sm"
                 variant="ghost"
                 ref={permissionButton}
                 className={s.permission}
@@ -305,7 +305,7 @@ export function Composer(p: Props) {
                 />
                 <span>{tr(permission)}</span>
                 <Icon name="down" size={12} />
-              </Button>
+              </MotionButton>
             )}
           </>
         }

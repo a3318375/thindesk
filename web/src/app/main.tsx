@@ -1,4 +1,9 @@
-import { ChatApp, AnimatedSidebarInset } from "@thindesk/ui";
+import {
+  ChatApp,
+  AnimatedSidebarInset,
+  ChatAppHeader,
+  MotionButton,
+} from "@thindesk/ui";
 import { DocumentLinks } from "../features/panels/DocumentPreview";
 import { reconcileDesk } from "../api/reconcileDesk";
 import { AssistantProvider } from "../features/conversation/AssistantProvider";
@@ -60,9 +65,7 @@ function App() {
     [session, setSession] = useState(location.hash.slice(1));
   const [viewport, setViewport] = useState(innerWidth),
     [drawer, setDrawer] = useState(false),
-    [compact, setCompact] = useState(
-      localStorage.getItem("mini") === "true",
-    ),
+    [compact, setCompact] = useState(localStorage.getItem("mini") === "true"),
     [width, setWidth] = useState(
       Number(localStorage.getItem("sidebar")) || 272,
     );
@@ -168,11 +171,21 @@ function App() {
     history.pushState(null, "", location.pathname);
   }
   const current = desk.sessions.find((s) => s.id === session),
-    activeFolder = current?.workspace || (desk.workspaces.includes(workspace) ? workspace : "");
+    activeFolder =
+      current?.workspace ||
+      (desk.workspaces.includes(workspace) ? workspace : "");
   // Existing databases predate lastSelection. Only real CLI sessions can supply a fallback.
-  const previousRun = desk.lastSelection ? undefined : desk.sessions.reduce<Session | undefined>(
-    (recent, item) => item.model && (item.piSession || item.codexThread) &&
-      (!recent || (item.updatedAt || 0) > (recent.updatedAt || 0)) ? item : recent, undefined);
+  const previousRun = desk.lastSelection
+    ? undefined
+    : desk.sessions.reduce<Session | undefined>(
+        (recent, item) =>
+          item.model &&
+          (item.piSession || item.codexThread) &&
+          (!recent || (item.updatedAt || 0) > (recent.updatedAt || 0))
+            ? item
+            : recent,
+        undefined,
+      );
   const personal = session === PERSONAL_SESSION_ID;
   const hasMessages = !!current && messageCountOf(current) > 0;
   useEffect(() => {
@@ -281,15 +294,64 @@ function App() {
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
   });
+  const toggleLabel = mobile || collapsed ? "打开侧边栏" : "收起侧边栏";
+  const headerActions = (
+    <>
+      {" "}
+      {hasMessages && (
+        <MotionButton
+          size="icon"
+          variant="ghost"
+
+          aria-label="会话操作"
+          onClick={(e) =>
+            menu(e.currentTarget, [
+              { label: "新会话", action: newChat },
+              { label: "设置", action: () => setDialog("settings") },
+            ])
+          }
+        >
+          <Icon name="more" size={16} />
+        </MotionButton>
+      )}
+      {activeFolder && !inspect && (
+        <MotionButton
+          size="icon"
+          variant="ghost"
+
+          aria-label="打开右侧边栏"
+          onClick={() => setInspect(true)}
+        >
+          <Icon name="sidebar" />
+        </MotionButton>
+      )}
+    </>
+  );
+  const loadingThread = (
+    <>
+      <ChatAppHeader
+        title={current?.title}
+        toggleLabel={toggleLabel}
+        actions={headerActions}
+      />
+      <div className="min-h-0 flex-1" role="status" aria-label="正在加载会话">
+        <span className="sr-only">正在加载会话…</span>
+      </div>
+    </>
+  );
   return (
     <AssistantProvider
       session={current}
       scope={session}
       selectionReady={loaded && (!session || !!current)}
-      lastSelection={desk.lastSelection || (previousRun && {
-        agent: previousRun.agent || (previousRun.piSession ? "pi" : "codex"),
-        model: previousRun.model!, effort: previousRun.effort,
-      })}
+      lastSelection={
+        desk.lastSelection ||
+        (previousRun && {
+          agent: previousRun.agent || (previousRun.piSession ? "pi" : "codex"),
+          model: previousRun.model!,
+          effort: previousRun.effort,
+        })
+      }
       workspace={activeFolder}
       defaultPermission={prefs["权限"] || "完全权限"}
       stop={() => {
@@ -342,16 +404,24 @@ function App() {
     >
       <TextContext.Provider value={textFor(prefs["语言"] || "中文")}>
         <ChatApp
-          className={"frame rounded-none border-0" + (collapsed ? " sidebarClosed" : "")}
+          className="frame"
           sidebarWidth={width === 272 ? "17rem" : width + "px"}
-          open={!compact} openMobile={drawer}
-          onOpenChange={open => { setCompact(!open); localStorage.setItem("mini", String(!open)); }}
+          open={!compact}
+          openMobile={drawer}
+          onOpenChange={(open) => {
+            setCompact(!open);
+            localStorage.setItem("mini", String(!open));
+          }}
           onOpenMobileChange={setDrawer}
-          labels={{ label: "导航", close: "关闭侧边栏", toggle: "展开或收起侧边栏" }}
+          labels={{
+            label: "导航",
+            close: "关闭侧边栏",
+            toggle: "展开或收起侧边栏",
+          }}
           style={
             {
               "--sidebar": width + "px",
-              "--message-size": (prefs["字号大小"] || 16) + "px",
+              "--message-size": (prefs["字号大小"] || 14) + "px",
             } as CSSProperties
           }
         >
@@ -361,16 +431,26 @@ function App() {
             desk={desk}
             collapsed={collapsed}
             toggle={toggle}
-            pick={() => { setDrawer(false); setDialog("workspace"); }}
+            pick={() => {
+              setDrawer(false);
+              setDialog("workspace");
+            }}
             select={openSession}
             menu={menu}
             personal={() => {
-              void update({ action: "open-personal" }).then(d => {
-                const assistant = d.sessions.find(s => s.id === PERSONAL_SESSION_ID);
-                if (assistant) openSession(assistant);
-              }).catch(e => setError(e.message));
+              void update({ action: "open-personal" })
+                .then((d) => {
+                  const assistant = d.sessions.find(
+                    (s) => s.id === PERSONAL_SESSION_ID,
+                  );
+                  if (assistant) openSession(assistant);
+                })
+                .catch((e) => setError(e.message));
             }}
-            settings={() => { setDrawer(false); setDialog("settings"); }}
+            settings={() => {
+              setDrawer(false);
+              setDialog("settings");
+            }}
             newChat={newChat}
             deleted={(id) => {
               if (location.hash.slice(1) === id) newChat();
@@ -395,78 +475,48 @@ function App() {
               }}
             />
           )}
-          <AnimatedSidebarInset className="min-h-0">
-            {(mobile || collapsed) && (
-              <Button
-                variant="ghost"
+          <AnimatedSidebarInset className="min-h-0 bg-background">
+            {page !== "会话" && (mobile || collapsed) && (
+              <button
                 className="drawerToggle iconButton"
                 aria-label="打开侧边栏"
                 onClick={toggle}
               >
                 <Icon name="sidebar" />
-              </Button>
+              </button>
             )}
             {page === "会话" ? (
               <div
                 className={"conversation " + (hasMessages ? "hasThread" : "")}
               >
-                <div className="blankHeader" />
-                {hasMessages && (
-                  <Button
-                    variant="ghost"
-                    className="threadMenu iconButton"
-                    aria-label="会话操作"
-                    onClick={(e) =>
-                      menu(e.currentTarget, [
-                        { label: "新会话", action: newChat },
-                        { label: "设置", action: () => setDialog("settings") },
-                      ])
-                    }
-                  >
-                    <Icon name="more" size={16} />
-                  </Button>
+                {!hasMessages && (
+                  <ChatAppHeader
+                    title="ThinDesk"
+                    toggleLabel={toggleLabel}
+                    actions={headerActions}
+                  />
                 )}
-                {activeFolder && !inspect && (
-                  <Button
-                    variant="ghost"
-                    className="inspectorToggle iconButton"
-                    aria-label="打开右侧边栏"
-                    onClick={() => setInspect(true)}
-                  >
-                    <Icon name="sidebar" />
-                  </Button>
-                )}
-                {current && hasMessages && !current.messages.length && (
-                  <div
-                    className="messages"
-                    role="status"
-                    aria-label="正在加载会话"
-                  >
-                    正在加载会话…
-                  </div>
-                )}
+                {current && hasMessages && !current.messages.length && loadingThread}
                 {current && current.messages.length > 0 && (
-                  <Suspense
-                    fallback={
-                      <div
-                        className="messages"
-                        role="status"
-                        aria-label="正在加载会话"
-                      />
-                    }
-                  >
+                  <Suspense fallback={loadingThread}>
                     <Thread
                       key={current.id}
+                      headerActions={headerActions}
+                      toggleLabel={toggleLabel}
                       menu={menu}
-                      branch={personal ? undefined : (id) => {
-                        void update({
-                          action: "fork",
-                          session: current.id,
-                          message: id,
-                        })
-                          .then((d) => openSession(d.sessions[0]))
-                          .catch((e) => setError(e.message));
-                      }}
+                      branch={
+                        personal
+                          ? undefined
+                          : (id) => {
+                              void update({
+                                action: "fork",
+                                session: current.id,
+                                message: id,
+                              })
+                                .then((d) => openSession(d.sessions[0]))
+                                .catch((e) => setError(e.message));
+                            }
+                      }
                       codeViews={prefs["显示代码工作视图"] !== "关"}
                       stepDisplay={prefs["工作步骤展示"] || "标准"}
                       collapseTiming={prefs["工作步骤收起时机"] || "回答结束后"}
@@ -488,9 +538,20 @@ function App() {
                     />
                   </Suspense>
                 )}
-                <div className="seat">
+                <div
+                  className={
+                    hasMessages
+                      ? "shrink-0 border-t border-border bg-background p-3"
+                      : "seat"
+                  }
+                >
                   <Composer
-                    reasoningTokens={current?.agent === "codex" ? current.messages.at(-1)?.tokenUsage?.reasoningOutputTokens : undefined}
+                    reasoningTokens={
+                      current?.agent === "codex"
+                        ? current.messages.at(-1)?.tokenUsage
+                            ?.reasoningOutputTokens
+                        : undefined
+                    }
                     downloadLog={async () => {
                       try {
                         const { downloadSession } =
@@ -512,26 +573,44 @@ function App() {
                     projectName={workspaceName(desk, activeFolder)}
                     session={current?.id || ""}
                     running={!!current?.running}
-                    pick={(anchor) => menu(anchor, desk.workspaces.length ? desk.workspaces.map((path) => ({
-                      label: workspaceName(desk, path),
-                      selected: path === activeFolder,
-                      action: () => newChat(path),
-                    })) : [{ label: "暂无项目，请先在侧栏创建" }])}
+                    pick={(anchor) =>
+                      menu(
+                        anchor,
+                        desk.workspaces.length
+                          ? desk.workspaces.map((path) => ({
+                              label: workspaceName(desk, path),
+                              selected: path === activeFolder,
+                              action: () => newChat(path),
+                            }))
+                          : [{ label: "暂无项目，请先在侧栏创建" }],
+                      )
+                    }
                     menu={menu}
                   />
                   {!hasMessages && !personal && (
                     <RecentSessions
-                      sessions={desk.sessions.filter(s => s.id !== PERSONAL_SESSION_ID)}
+                      sessions={desk.sessions.filter(
+                        (s) => s.id !== PERSONAL_SESSION_ID,
+                      )}
                       select={openSession}
                     />
                   )}
                 </div>
-                {hasMessages && current && <ThreadUsage session={current} openInsights={() => navigate("上下文洞察")} />}
+                {hasMessages && current && (
+                  <ThreadUsage
+                    session={current}
+                    openInsights={() => navigate("上下文洞察")}
+                  />
+                )}
               </div>
             ) : page === "自动化任务" ? (
               <Jobs desk={desk} act={update} />
             ) : (
-              <Insights desk={desk} back={() => navigate("会话")} select={openSession} />
+              <Insights
+                desk={desk}
+                back={() => navigate("会话")}
+                select={openSession}
+              />
             )}
           </AnimatedSidebarInset>
           {page === "会话" && activeFolder && inspect && (
@@ -587,4 +666,8 @@ function App() {
     </AssistantProvider>
   );
 }
-createRoot(document.getElementById("root")!).render(<DocumentLinks><App /></DocumentLinks>);
+createRoot(document.getElementById("root")!).render(
+  <DocumentLinks>
+    <App />
+  </DocumentLinks>,
+);

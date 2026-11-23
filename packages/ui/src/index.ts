@@ -27,3 +27,31 @@ export { AgentActivity } from "./components/agents/agent-activity";
 export { PromptInput } from "./components/agents/prompt-input";
 export { Button as MotionButton } from "./components/motion/button";
 export { ThinkingShimmer } from "./components/agents/loading-states/thinking-shimmer";
+export {
+  AISidebar,
+  ResourceMenuAction,
+  type SidebarResource,
+  type SidebarResourceMenuControls,
+} from "./components/agents/ai-sidebar";
+export {
+  AnimatedSidebarContent,
+  AnimatedSidebarGroup,
+  AnimatedSidebarGroupContent,
+  AnimatedSidebarGroupLabel,
+  AnimatedSidebarRail,
+  AnimatedSidebarTrigger,
+} from "./components/motion/animated-sidebar";
+export { ToolApproval } from "./components/agents/tool-approval";
+export { ToolResult, ToolResultOutput } from "./components/agents/tool-result";
+export { FileDiff, type FileDiffLine } from "./components/agents/file-diff";
+export { ChatAppHeader } from "./components/agents/chat-app-header";
+export {
+  MorphPopover,
+  MorphPopoverTrigger,
+  MorphPopoverContent,
+} from "./components/motion/popover-morph";
+export { CodeBlock as ChatCodeBlock } from "./components/agents/code-block";
+export {
+  StreamingResponse,
+  type StreamingResponseFeedback,
+} from "./components/agents/streaming-response";

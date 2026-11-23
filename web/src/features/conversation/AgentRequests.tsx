@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ApprovalCard } from "@thindesk/ui";
+import { ApprovalCard, ToolApproval } from "@thindesk/ui";
 import { deskRequest } from "../../api/desk";
 import type { Message } from "../../../../shared/workspace";
 import type {
@@ -64,74 +64,98 @@ function Request({
       disabled={busy || !pending}
       aria-busy={busy && pending}
     >
-      <ApprovalCard
-        title={request.title}
-        description={
-          request.detail && (
-            <span className="whitespace-pre-wrap break-words">
-              {request.detail}
-            </span>
-          )
-        }
-        status={
-          pending
-            ? busy
-              ? "submitting"
-              : "pending"
-            : request.approved
-              ? "approved"
-              : "rejected"
-        }
-        questions={request.questions.map((q) => ({
-          id: q.id,
-          title: q.question,
-          description: request.detail,
-          multiline: !q.options?.length,
-          options: q.options?.map((o) => ({ ...o, value: o.label })),
-          allowCustom: q.allowCustom !== false || !q.options?.length,
-          secret: q.secret,
-          autoAdvance: false,
-          customPlaceholder: "补充回答",
-        }))}
-        defaultAnswers={Object.fromEntries(
-          request.questions
-            .filter((q) => q.prefill)
-            .map((q) => [q.id, { selected: [], custom: q.prefill }]),
-        )}
-        labels={{
-          title: "操作授权",
-          submit: "提交回答",
-          approve: "允许本次",
-          reject: "拒绝",
-          dismiss: "取消提问",
-          inputRequired: "等待回答",
-          submitting: "正在提交",
-          approved: "已允许操作",
-          rejected: "已拒绝操作",
-          answered: "已回答",
-          previousQuestion: "上一题",
-          nextQuestion: "下一题",
-          questionProgress: "第 {current} 题，共 {total} 题",
-          customPlaceholder: "补充回答",
-        }}
-        onSubmit={(values) =>
-          void answer({
-            answers: Object.fromEntries(
-              Object.entries(values).map(([id, v]) => [
-                id,
-                v.custom || v.selected[0] || "",
-              ]),
-            ),
-          })
-        }
-        onDismiss={
-          request.kind === "question" && pending
-            ? () => void answer({ cancelled: true })
-            : undefined
-        }
-        onApprove={() => void answer({ approved: true })}
-        onReject={() => void answer({ approved: false })}
-      />
+      {request.kind === "approval" ? (
+        <ToolApproval
+          tool={request.title}
+          title={request.detail || request.title}
+          status={
+            pending
+              ? busy
+                ? "approving"
+                : "pending"
+              : request.approved
+                ? "approved"
+                : "denied"
+          }
+          labels={{
+            allowOnce: "允许本次",
+            deny: "拒绝",
+            pending: "等待授权",
+            approving: "正在提交",
+            approved: "已允许操作",
+            denied: "已拒绝操作",
+          }}
+          onApprove={() => void answer({ approved: true })}
+          onDeny={() => void answer({ approved: false })}
+        />
+      ) : (
+        <ApprovalCard
+          title={request.title}
+          description={
+            request.detail && (
+              <span className="whitespace-pre-wrap break-words">
+                {request.detail}
+              </span>
+            )
+          }
+          status={
+            pending
+              ? busy
+                ? "submitting"
+                : "pending"
+              : request.approved
+                ? "approved"
+                : "rejected"
+          }
+          questions={request.questions.map((q) => ({
+            id: q.id,
+            title: q.question,
+            description: request.detail,
+            multiline: !q.options?.length,
+            options: q.options?.map((o) => ({ ...o, value: o.label })),
+            allowCustom: q.allowCustom !== false || !q.options?.length,
+            secret: q.secret,
+            autoAdvance: false,
+            customPlaceholder: "补充回答",
+          }))}
+          defaultAnswers={Object.fromEntries(
+            request.questions
+              .filter((q) => q.prefill)
+              .map((q) => [q.id, { selected: [], custom: q.prefill }]),
+          )}
+          labels={{
+            title: "操作授权",
+            submit: "提交回答",
+            approve: "允许本次",
+            reject: "拒绝",
+            dismiss: "取消提问",
+            inputRequired: "等待回答",
+            submitting: "正在提交",
+            approved: "已允许操作",
+            rejected: "已拒绝操作",
+            answered: "已回答",
+            previousQuestion: "上一题",
+            nextQuestion: "下一题",
+            questionProgress: "第 {current} 题，共 {total} 题",
+            customPlaceholder: "补充回答",
+          }}
+          onSubmit={(values) =>
+            void answer({
+              answers: Object.fromEntries(
+                Object.entries(values).map(([id, v]) => [
+                  id,
+                  v.custom || v.selected[0] || "",
+                ]),
+              ),
+            })
+          }
+          onDismiss={
+            request.kind === "question" && pending
+              ? () => void answer({ cancelled: true })
+              : undefined
+          }
+        />
+      )}
       {error && pending && <p role="alert">{error}</p>}
     </fieldset>
   );

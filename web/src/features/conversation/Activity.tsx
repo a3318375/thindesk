@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { PencilLine } from "lucide-react";
 import { DiffDrawer } from "./DiffDrawer";
-import { ToolCall } from "../../components/assistant-ui/elements/tool-call";
+import { ToolResult } from "@thindesk/ui";
 import { AgentActivity, ThinkingShimmer, TodoList } from "@thindesk/ui";
 import { Button } from "../../components/ui";
 import { ToolOutput } from "./ToolOutput";
@@ -46,18 +46,29 @@ function ToolEntry({
     );
   }
   return (
-    <ToolCall
-      className="activityTool"
-      label={entry.toolType === "terminal" ? "已执行" : "已调用"}
-      activeLabel={entry.toolType === "terminal" ? "正在执行" : "正在调用"}
-      query={entry.label}
-      request={entry.command || entry.label}
-      result={<ToolOutput message={message} entry={entry} />}
-      running={entry.status === "running"}
-      failed={entry.status === "error"}
+    <ToolResult
+      title={entry.label}
+      tool={entry.toolType === "terminal" ? "终端" : ""}
+      kind={entry.toolType === "terminal" ? "terminal" : "custom"}
+      status={
+        entry.status === "running"
+          ? "running"
+          : entry.status === "error"
+            ? "error"
+            : "success"
+      }
       open={open}
       onOpenChange={setOpen}
-    />
+      collapseOnComplete={false}
+      labels={{
+        running: "执行中",
+        success: "已完成",
+        error: "执行失败",
+        cancelled: "已停止",
+      }}
+    >
+      {open && <ToolOutput message={message} entry={entry} />}
+    </ToolResult>
   );
 }
 function ActivityContent({
@@ -207,7 +218,11 @@ export function Activity({
       <div className="messageActivity w-full" data-slot="run-activity">
         {hidden || !entries.length ? (
           <span role="status" className="text-sm text-muted-foreground">
-            {status === "running" ? <ThinkingShimmer>{statusLabel}</ThinkingShimmer> : statusLabel}
+            {status === "running" ? (
+              <ThinkingShimmer>{statusLabel}</ThinkingShimmer>
+            ) : (
+              statusLabel
+            )}
           </span>
         ) : (
           <AgentActivity

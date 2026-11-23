@@ -57,7 +57,7 @@ test('本地官方协议模拟：四端单会话、网页总览、按源回复�
   await page.getByRole('button',{name:'个人助手',exact:true}).click();
   await page.locator('.bubble').filter({hasText:'TG 来源图标测试'}).waitFor();
   await page.locator('.bubble').filter({hasText:'微信来源图标测试'}).waitFor();
-  assert.equal(await page.locator('.recentList .sessionRow').count(),0);
+  assert.equal(await page.locator('.recentList [role=treeitem]').count(),0);
   const input=page.getByRole('textbox',{name:'消息',exact:true});await input.fill('网页续聊');await input.press('Enter');
   await waitFor(async()=>{const s=(await desk()).sessions.find(s=>s.id===personalId);return s.messages.length===6&&!s.running;});
   const updated=(await desk()).sessions.find(s=>s.id===personalId);

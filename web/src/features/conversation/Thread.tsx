@@ -1,4 +1,9 @@
-import { MessageGroup, MessageScroller } from "@thindesk/ui";
+import {
+  MessageGroup,
+  MessageScroller,
+  ChatAppHeader,
+  MotionButton,
+} from "@thindesk/ui";
 import { PERSONAL_SESSION_ID } from "../../../../shared/workspace";
 import "./conversation.css";
 import { ArrowDown } from "lucide-react";
@@ -13,6 +18,8 @@ import { Icon } from "../../components/Icon";
 import { TranscriptMessage } from "./TranscriptMessage";
 
 type Props = {
+  headerActions: React.ReactNode;
+  toggleLabel: string;
   session: Session;
   recover: (
     message: string,
@@ -29,6 +36,8 @@ type Props = {
   answer: (id: string, approved: boolean) => void;
 };
 export function Thread({
+  headerActions,
+  toggleLabel,
   session,
   recover,
   loadEarlier,
@@ -98,58 +107,71 @@ export function Thread({
   );
   return (
     <>
-      <header className="threadHead">
-        <div>
-          <b>
-            {(session.channel || "网页") + " · "}
-            {session.title}
-          </b>
-          {session.agent && (
-            <small>{session.agent === "pi" ? "Pi" : "Codex"}</small>
-          )}
-        </div>
-        {tab !== "对话" && (
-          <Button variant="ghost" onClick={() => setTab("对话")}>
-            返回对话
-          </Button>
-        )}
-        {codeViews && (
-          <Button
-            variant="ghost"
-            className="iconButton"
-            aria-label="会话视图"
-            title="会话视图"
-            onClick={(event) =>
-              menu(event.currentTarget, [
-                {
-                  label: "对话",
-                  selected: tab === "对话",
-                  action: () => setTab("对话"),
-                },
-                {
-                  label: "工具记录",
-                  selected: tab === "轨迹",
-                  action: () => setTab("轨迹"),
-                },
-                {
-                  label: "上下文",
-                  selected: tab === "上下文",
-                  action: () => setTab("上下文"),
-                },
-              ])
-            }
-          >
-            <Icon name="sliders" size={16} />
-          </Button>
-        )}
-      </header>
+      <ChatAppHeader
+        toggleLabel={toggleLabel}
+        title={session.title}
+        subtitle={[
+          session.channel || "网页",
+          session.agent === "pi" ? "Pi" : session.agent ? "Codex" : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        actions={
+          <>
+            {tab !== "对话" && (
+              <MotionButton
+                size="sm"
+                variant="ghost"
+                onClick={() => setTab("对话")}
+              >
+                返回对话
+              </MotionButton>
+            )}
+            {codeViews && (
+              <MotionButton
+                size="icon"
+                variant="ghost"
+                aria-label="会话视图"
+                title="会话视图"
+                onClick={(event) =>
+                  menu(event.currentTarget, [
+                    {
+                      label: "对话",
+                      selected: tab === "对话",
+                      action: () => setTab("对话"),
+                    },
+                    {
+                      label: "工具记录",
+                      selected: tab === "轨迹",
+                      action: () => setTab("轨迹"),
+                    },
+                    {
+                      label: "上下文",
+                      selected: tab === "上下文",
+                      action: () => setTab("上下文"),
+                    },
+                  ])
+                }
+              >
+                <Icon name="sliders" size={16} />
+              </MotionButton>
+            )}
+            {headerActions}
+          </>
+        }
+      />
       <MessageScroller
-        viewportRef={scroll} navigation="rail" className="min-h-0 flex-1"
-        label="对话记录" navigationLabel="跳转到消息" busy={session.running}
+        viewportRef={scroll}
+        navigation="rail"
+        className="min-h-0 flex-1"
+        label="对话记录"
+        navigationLabel="跳转到消息"
+        busy={session.running}
         viewportClassName="messages px-3 py-5 sm:px-5"
         contentClassName="mx-auto min-h-full w-full max-w-3xl"
         contentProps={{ "aria-live": session.running ? "off" : "polite" }}
-        onFollowChange={setPinned} smooth={false}
+        onFollowChange={setPinned}
+        smooth={false}
       >
         {!!session.messageOffset && (
           <div className="historyLoader">
@@ -176,75 +198,83 @@ export function Thread({
             <h3>本轮消息</h3>
             {contextMessages.map((message) => (
               <p key={message.id}>
-                <b>{message.role === "user" ? "用户" : "助手"}</b>　
+                <b>{message.role === "user" ? "用户" : "助手"}</b>
                 {message.text}
               </p>
             ))}
           </section>
         ) : (
-          <MessageGroup spacing="default"><ThreadPrimitive.Messages>
-            {({ message }) => {
-              const index = positions.get(message.id) ?? -1;
-              const m = session.messages[index];
-              if (!m) return null;
-              return (
-                <TranscriptMessage
-                  workspace={session.workspace}
-                  message={m}
-                  recover={
-                    !session.running && m.id === session.messages.at(-1)?.id
-                      ? (action) => recover(m.id, action)
-                      : undefined
-                  }
-                  timestamp={
-                    m.createdAt ??
-                    (sampleSeconds !== undefined &&
-                    sampleEnd !== undefined &&
-                    index < 2
-                      ? sampleEnd - (index === 0 ? sampleSeconds * 1000 : 0)
-                      : undefined)
-                  }
-                  duration={index === 1 ? sampleSeconds : undefined}
-                  showActions={turnTails.has(m.id) && m.approval !== "pending"}
-                  context={
-                    codeViews
-                      ? () => {
-                          setContextId(m.id);
-                          setTab("上下文");
-                        }
-                      : undefined
-                  }
-                  branch={branch && (() => branch(m.id))}
-                  source={session.id === PERSONAL_SESSION_ID ? m.origin || "web" : undefined}
-                  turnUsage={
-                    index === 1 && session.sampleUsage
-                      ? {
-                          tokens: tokensOf(session),
-                          cached: session.sampleUsage.cached,
-                        }
-                      : undefined
-                  }
-                  trajectory={tab === "轨迹"}
-                  steps={stepDisplay !== "简洁"}
-                  running={!!session.running && index > lastUser}
-                  expanded={
-                    stepDisplay === "完全展开" ||
-                    (stepDisplay === "详细" &&
+          <MessageGroup spacing="default">
+            <ThreadPrimitive.Messages>
+              {({ message }) => {
+                const index = positions.get(message.id) ?? -1;
+                const m = session.messages[index];
+                if (!m) return null;
+                return (
+                  <TranscriptMessage
+                    workspace={session.workspace}
+                    message={m}
+                    recover={
+                      !session.running && m.id === session.messages.at(-1)?.id
+                        ? (action) => recover(m.id, action)
+                        : undefined
+                    }
+                    timestamp={
+                      m.createdAt ??
+                      (sampleSeconds !== undefined &&
+                      sampleEnd !== undefined &&
+                      index < 2
+                        ? sampleEnd - (index === 0 ? sampleSeconds * 1000 : 0)
+                        : undefined)
+                    }
+                    duration={index === 1 ? sampleSeconds : undefined}
+                    showActions={
+                      turnTails.has(m.id) && m.approval !== "pending"
+                    }
+                    context={
+                      codeViews
+                        ? () => {
+                            setContextId(m.id);
+                            setTab("上下文");
+                          }
+                        : undefined
+                    }
+                    branch={branch && (() => branch(m.id))}
+                    source={
+                      session.id === PERSONAL_SESSION_ID
+                        ? m.origin || "web"
+                        : undefined
+                    }
+                    turnUsage={
+                      index === 1 && session.sampleUsage
+                        ? {
+                            tokens: tokensOf(session),
+                            cached: session.sampleUsage.cached,
+                          }
+                        : undefined
+                    }
+                    trajectory={tab === "轨迹"}
+                    steps={stepDisplay !== "简洁"}
+                    running={!!session.running && index > lastUser}
+                    expanded={
+                      stepDisplay === "完全展开" ||
+                      (stepDisplay === "详细" &&
+                        index > lastUser &&
+                        (collapseTiming === "下次有新消息时" ||
+                          !!session.running))
+                    }
+                    hideReply={
+                      !session.running &&
+                      replyDisplay === "仅最终回答" &&
                       index > lastUser &&
-                      (collapseTiming === "下次有新消息时" ||
-                        !!session.running))
-                  }
-                  hideReply={
-                    !session.running &&
-                    replyDisplay === "仅最终回答" &&
-                    index > lastUser &&
-                    index !== lastReply
-                  }
-                  answer={answer}
-                />
-              );
-            }}
-          </ThreadPrimitive.Messages></MessageGroup>
+                      index !== lastReply
+                    }
+                    answer={answer}
+                  />
+                );
+              }}
+            </ThreadPrimitive.Messages>
+          </MessageGroup>
         )}
         {!pinned && (
           <div className="chatScrollAnchor">

@@ -1,13 +1,46 @@
 import { useEffect, useState } from "react";
 import { TerminalBlock } from "../../components/assistant-ui/elements/terminal-block";
-import {
-  CodeDiff,
-  type DiffLine,
-} from "../../components/assistant-ui/elements/code-diff";
+import { copyText } from "../../components/clipboard";
+import { FileDiff, type FileDiffLine } from "@thindesk/ui";
 import { CodeBlock } from "../../components/assistant-ui/CodeBlock";
 import { Button } from "../../components/ui";
 import { messageRequest } from "../../api/desk";
 import type { ActivityEntry, Message } from "../../../../shared/workspace";
+
+function patchLines(patch: string): FileDiffLine[] {
+  const lines: FileDiffLine[] = [];
+  let oldLine: number | undefined;
+  let newLine: number | undefined;
+  for (const line of patch.split("\n")) {
+    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (hunk) {
+      oldLine = Number(hunk[1]);
+      newLine = Number(hunk[2]);
+      continue;
+    }
+    if (
+      line === "" ||
+      (oldLine === undefined && /^(diff |index |--- |\+\+\+ )/.test(line))
+    )
+      continue;
+    const type = line.startsWith("+")
+      ? "added"
+      : line.startsWith("-")
+        ? "removed"
+        : "context";
+    const numbered = /^[+ -]/.test(line);
+    lines.push({
+      id: String(lines.length),
+      type,
+      content: numbered ? line.slice(1) : line,
+      oldLine: numbered && type !== "added" ? oldLine : undefined,
+      newLine: numbered && type !== "removed" ? newLine : undefined,
+    });
+    if (numbered && oldLine !== undefined && type !== "added") oldLine++;
+    if (numbered && newLine !== undefined && type !== "removed") newLine++;
+  }
+  return lines;
+}
 
 export function ToolOutput({
   message,
@@ -97,30 +130,23 @@ export function ToolOutput({
           {changes
             .filter((change) => !file || change.path === file)
             .map((change, index) => {
-              const lines: DiffLine[] = (change.diff || "")
-                .split("\n")
-                .filter((line) => !/^(diff |index |--- |\+\+\+ |@@)/.test(line))
-                .map((line) => ({
-                  kind: line.startsWith("+")
-                    ? "added"
-                    : line.startsWith("-")
-                      ? "removed"
-                      : "context",
-                  text: /^[+ -]/.test(line) ? line.slice(1) : line,
-                }));
+              const lines = patchLines(change.diff || "");
               return (
-                <CodeDiff
-                  key={change.path + index}
-                  filename={change.path}
-                  additions={
-                    lines.filter((line) => line.kind === "added").length
-                  }
-                  deletions={
-                    lines.filter((line) => line.kind === "removed").length
-                  }
-                  lines={lines}
-                  cycle={0}
-                />
+                <div key={change.path + index} data-slot="code-diff">
+                  <FileDiff
+                    file={change.path}
+                    lines={lines}
+                    language="text"
+                    onCopy={() => copyText(change.diff)}
+                    defaultOpen
+                    labels={{
+                      applied: "已有变更",
+                      changes: "文件变更",
+                      copy: "复制差异",
+                      copied: "已复制",
+                    }}
+                  />
+                </div>
               );
             })}
         </div>

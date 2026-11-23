@@ -5,7 +5,7 @@
 ## 已确认的方向
 
 - ThinDesk 是个人内网 Agent Web 工作台；Codex 和 Pi 都是真实运行器。
-- 聊天主页采用 [beUI Chat App 基准](ui.md)。展示组件位于 `packages/ui`，发送、草稿、附件和队列继续通过 assistant-ui 对接。终端、文件树、diff 和子代理任务卡沿用现有 Elements。
+- 聊天主页采用 [beUI Chat App 基准](ui.md)。展示组件位于 `packages/ui`，发送、草稿、附件和队列继续通过 assistant-ui 对接。项目和最近会话使用 AISidebar 的资源行和行尾菜单。工具、代码、差异与授权分别接入 ToolResult、CodeBlock、FileDiff 和 ToolApproval。终端、文件树、队列和子代理任务卡保留现有功能。完整上游示例可通过 `npm run dev:beui` 对照。
 - 近期只实现运行器给出的本轮差异。Pi 不装 diff 插件；不追踪所有 shell／write 修改，不提供假撤销。
 - QQ 联调暂停。微信暂不测试。已有授权不代表可以在无关开发中向 IM 发测试消息。
 

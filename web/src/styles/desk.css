@@ -91,40 +91,7 @@ select {
   overflow: hidden;
   position: relative;
 }
-.sidebar {
-  position: relative;
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 6px 8px;
-  background: var(--bg);
 
-  user-select: none;
-}
-.logo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 60px;
-  flex: none;
-  padding-left: 8px;
-}
-.logo > button:first-child {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  background: transparent;
-}
-.logo strong {
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.5px;
-}
 .iconButton {
   height: 28px;
   width: 28px;
@@ -136,67 +103,12 @@ select {
   gap: 0;
   color: var(--muted);
 }
-.sidebar nav {
-  display: grid;
-  gap: 2px;
-  margin: 10px 0 8px;
-}
-.workspaceList button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  border-radius: 12px;
-  height: 36px;
-  line-height: 22px;
-  text-align: left;
-  padding: 7px 12px;
-  white-space: nowrap;
-}
-.workspaceHeading {
-  height: 42px;
-  padding: 2px 1px 4px 11px;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  color: var(--secondary-label);
-}
-.workspaceHeading > span,
-.workspaceHeading > input {
-  line-height: 20px;
-  flex: 1;
-  min-width: 0;
-}
-.workspaceList {
-  flex: 1;
-  overflow: auto;
-}
-.workspaceList button {
-  height: 34px;
-  line-height: 20px;
-}
-.workspaceList svg {
-  color: var(--secondary-label);
-}
-.workspaceList .sessionRow {
-  padding: 0 2px 0 32px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  white-space: nowrap;
-}
-.workspaceList .sessionRow span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+
 .sessionChannel {
   flex: none;
   display: inline-flex;
 }
-:where(.workspaceList .sessionRow) svg {
-  color: var(--blue);
-}
+
 .sessionChannel[data-channel="web"] svg {
   color: var(--secondary-label);
 }
@@ -224,10 +136,7 @@ main {
   display: flex;
   flex-direction: column;
 }
-.blankHeader {
-  height: 40px;
-  flex: none;
-}
+
 .seat {
   justify-content: center;
   flex: 1;
@@ -236,18 +145,7 @@ main {
   min-height: 0;
   padding: 0 23px 0 16px;
 }
-.hasThread .blankHeader {
-  display: none;
-}
-.hasThread .seat {
-  flex: none;
-}
-.threadMenu {
-  position: absolute;
-  top: 10px;
-  right: 44px;
-  color: var(--muted);
-}
+
 .threadUsage {
   display: flex;
   align-items: center;
@@ -289,10 +187,7 @@ main {
   gap: 12px;
   flex-wrap: wrap;
 }
-.threadHead nav button[aria-label="更多会话视图"] {
-  display: flex;
-  align-items: center;
-}
+
 .threadUsage details {
   position: relative;
 }
@@ -647,9 +542,6 @@ main {
     padding: 52px 16px 32px;
   }
 
-  .threadHead {
-    padding-left: 46px;
-  }
   .toast {
     width: max-content;
     max-width: 90vw;
@@ -720,13 +612,13 @@ main {
   padding: 4px 8px;
   gap: 4px;
 }
-.inspector header button,
-.inspectorToggle {
+.inspector header button {
   border-radius: 8px;
   min-width: 28px;
   height: 28px;
   color: var(--muted);
 }
+
 .inspectorTabs {
   flex: 1;
   display: flex;
@@ -761,11 +653,7 @@ main {
 .inspectorStart small {
   display: block;
 }
-.inspectorToggle {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-}
+
 .inspectorResize {
   position: absolute;
   top: 0;
@@ -808,24 +696,7 @@ main {
   justify-content: space-between;
   align-items: center;
 }
-.sessionLine {
-  display: flex;
-  align-items: center;
-  border-radius: 10px;
-}
-.sessionLine.active,
-.sessionLine:hover {
-  background: var(--hover);
-}
-.sessionLine .sessionMenu {
-  width: 28px;
-  opacity: 0;
-  flex: none;
-}
-.sessionLine:hover .sessionMenu,
-.sessionLine:focus-within .sessionMenu {
-  opacity: 1;
-}
+
 .settingsGrid > nav button span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -970,16 +841,6 @@ kbd {
   line-height: 22px;
 }
 
-
-.workspaceList button[aria-expanded="false"] > svg:first-child {
-  transform: rotate(-90deg);
-}
-.workspaceList button.sessionOverflow {
-  padding-left: 40px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .agentSettings section {
   margin: 18px 0;
   padding: 16px;
@@ -1034,53 +895,7 @@ kbd {
   }
 }
 
-.folderHeading {
-  display: flex;
-  align-items: center;
-}
-.folderHeading > button[aria-expanded] {
-  flex: 1;
-  min-width: 0;
-}
-.folderHeading > button[aria-expanded] > span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.workspaceList .newInFolder {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  padding: 0;
-  justify-content: center;
-  visibility: hidden;
-}
-.folderHeading:hover .newInFolder,
-.folderHeading:focus-within .newInFolder {
-  visibility: visible;
-}
-@media (hover: none) {
-  .workspaceList .newInFolder {
-    visibility: visible;
-  }
-}
 
-.sessionLine {
-  position: relative;
-}
-.sessionLine:is(:hover, :focus-within) .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
-.frame {
-  background: var(--side);
-}
 .frame main {
   margin: 0;
   height: 100%;
@@ -1088,19 +903,7 @@ kbd {
   border-radius: 0;
   background: var(--bg);
 }
-.logo > button:first-child {
-  justify-content: flex-start;
-  gap: 9px;
-}
-.workspaceList button {
-  justify-content: flex-start;
-}
-.sidebar .sessionRow {
-  justify-content: flex-start;
-}
-.workspaceHeading {
-  color: var(--muted);
-}
+
 .conversation:not(.hasThread) {
   overflow: auto;
 }
@@ -1113,9 +916,7 @@ kbd {
   align-items: center;
   flex: 0 0 auto;
 }
-.conversation:not(.hasThread) .blankHeader {
-  height: 12px;
-}
+
 .recentSessions {
   margin-top: 32px;
 }
@@ -1185,8 +986,6 @@ kbd {
   font-size: var(--message-size);
 }
 
-
-
 .recentCopy {
   display: flex;
   flex-direction: column;
@@ -1201,41 +1000,6 @@ kbd {
   flex-shrink: 0;
 }
 
-.aui-code-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 12px;
-  background: var(--soft);
-  border-radius: 10px 10px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 16px;
-}
-.aui-code-content {
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 0 0 10px 10px;
-  background: var(--soft);
-  margin-bottom: 16px;
-}
-.aui-code-content pre {
-  max-width: 100%;
-  overflow: auto;
-  max-height: 420px;
-  margin: 0 !important;
-  padding: 16px !important;
-  background: var(--soft) !important;
-  font: 13px/1.65 var(--code-font) !important;
-}
-.commandRecord .aui-code-content {
-  margin: 0;
-  border-radius: 6px;
-}
-.commandRecord .aui-code-content pre {
-  padding: 4px !important;
-}
 
 .channel-mark img {
   filter: brightness(0) invert(1);
@@ -1319,20 +1083,6 @@ kbd {
   padding: 20px;
 }
 
-.modelTrigger.ui-button {
-  gap: 6px;
-  min-width: 0;
-  max-width: 290px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 8px;
-  font-size: 12.5px;
-  line-height: 20px;
-  color: var(--muted);
-  font-weight: 400;
-}
 .modelTrigger span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1340,29 +1090,6 @@ kbd {
 }
 .modelTrigger svg {
   flex-shrink: 0;
-}
-.modelPicker {
-  width: 300px;
-  max-width: calc(100vw - 24px);
-}
-.modelPicker [data-disabled] {
-  opacity: 0.45;
-  pointer-events: none;
-}
-.modelPicker .ui-menu-item > span {
-  flex: 1;
-}
-.modelPicker .ui-menu-item > small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.modelBack {
-  margin-bottom: 4px;
-}
-.modelSearch {
-  margin: 0 4px 6px;
-  width: calc(100% - 8px);
-  font-size: 13px;
 }
 .modelChoices {
   max-height: min(320px, 50dvh);
@@ -1373,12 +1100,6 @@ kbd {
   color: var(--muted);
   font-size: 11px;
 }
-@media (max-width: 550px) {
-  .modelTrigger.ui-button {
-    max-width: 190px;
-    padding: 0 4px;
-  }
-}
 
 .modelBack {
   justify-content: flex-start;
@@ -1388,45 +1109,6 @@ kbd {
   outline-offset: 1px;
 }
 
-/* Project navigation and conversations share the same content width. */
-.sidebar .logo {
-  height: 48px;
-}
-.sidebar .logo strong {
-  font-size: 18px;
-}
-.sidebar nav.sidebarPrimary {
-  margin: 0 0 14px;
-  gap: 2px;
-}
-.sidebar .workspaceHeading {
-  padding: 4px 5px 4px 12px;
-}
-.workspaceList {
-  scrollbar-gutter: stable;
-}
-.workspaceList .workspaceHeading .iconButton {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  justify-content: center;
-}
-.projectSessions .sessionRow {
-  padding-left: 34px;
-}
-.recentList h2 {
-  margin: 22px 12px 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.recentList .sessionRow {
-  padding-left: 12px;
-}
-.recentList .sessionRow > span:last-child {
-  flex: 1;
-  text-align: left;
-}
 .sidebarEmpty {
   margin: 8px 12px;
   font-size: 12px;
@@ -1448,14 +1130,6 @@ kbd {
   }
 }
 
-.sidebarSectionToggle.ui-button { display: inline-flex; align-items: center; gap: 6px; padding: 0; height: 28px; min-height: 28px; width: auto; flex: 1; color: var(--muted); font-size: 12px; }
-.sidebarSectionToggle,
-.workspaceHeading > .iconButton {
-  --hover: transparent;
-}
-.sidebarSectionToggle[aria-expanded="false"] > svg { transform: rotate(-90deg); }
-.recentList h2 > .sidebarSectionToggle { margin: 0; }
-.modelPicker.ui-popup { display: flex; flex-direction: column; overflow: hidden; max-height: min(460px, var(--radix-dropdown-menu-content-available-height)); }
 .modelPicker .modelChoices { min-height: 0; flex: 1; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
 .modelPicker > .modelSearch, .modelPicker > .modelBack { flex: none; }
 .conversation:not(.hasThread) .recentSessions { min-width: 0; }
@@ -1463,17 +1137,9 @@ kbd {
 
 .threadUsage .usageContextButton { display: inline-flex; gap: 6px; height: 24px; min-height: 0; padding: 1px 8px; color: inherit; font-size: inherit; line-height: 20px; border-radius: 8px; }
 
-.sidebarPrimary button[aria-current="page"] {
-  background: var(--hover);
-}
-
-
 /* Chat App occupies the available viewport. The upstream sidebar owns its mobile sheet. */
 body { font-size: 14px; --sidebar-width-mobile: 18rem; }
-.frame { border-radius: 0; border: 0; }
-.hasThread .seat { padding: .75rem; border-top: 1px solid var(--border); }
-.sidebarClosed .threadHead { padding-left: 52px; }
-.threadHead { border-bottom: 1px solid var(--border); }
+
 .agentRequest { width: 100%; }
 [data-composer] .ui-icon-button { width: 2rem; height: 2rem; min-height: 2rem; }
 @media (max-width: 550px) {

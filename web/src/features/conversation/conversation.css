@@ -1,30 +1,3 @@
-.threadHead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: none;
-  min-height: 54px;
-  padding: 8px 88px 8px 28px;
-}
-.threadHead > div {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.threadHead b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 550;
-}
-.threadHead small {
-  flex: none;
-  color: var(--muted);
-  font-size: 12px;
-}
 .messages { font-size: var(--message-size); overflow-x: hidden; }
 .transcriptMessage { min-width: 0; overflow-wrap: anywhere; }
 .transcriptMessage [data-slot="message-content"] > :where(.messageActivity, .markdown, .agentRequest, .turnChanges) { width: 100%; }
@@ -89,12 +62,12 @@
 .activityTool {
   min-width: 0;
 }
-/* MarkdownText's registry typography is shared by commentary and final answers. */
+/* StreamingResponse supplies the typography for the reply. */
 .aui-md {
   min-width: 0;
   max-width: 100%;
-  color: var(--fg);
-  line-height: 1.7;
+  color: inherit;
+  line-height: inherit;
 }
 .aui-md > :first-child {
   margin-top: 0;
@@ -110,26 +83,6 @@
 .activityReasoning .aui-md p {
   margin: 0 0 8px;
 }
-.aui-code-header {
-  margin-top: 12px;
-  padding: 6px 14px;
-  border: 1px solid var(--line);
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-}
-.aui-code-content {
-  border: 1px solid var(--line);
-  border-top: 0;
-  border-radius: 0 0 12px 12px;
-}
-.commandRecord .aui-code-content {
-  border-top: 1px solid var(--line);
-  border-radius: 10px;
-  margin-block: 6px;
-}
-.commandRecord .aui-code-content pre {
-  padding: 12px !important;
-}
 .approval {
   margin-top: 12px;
   border: 1px solid var(--line);
@@ -138,23 +91,12 @@
   gap: 12px;
   font-size: 14px;
 }
-@media (max-width: 767px) {
-  .threadHead {
-    padding-left: 46px;
-  }
-}
 @media (max-width: 550px) {
   .messages {
     padding-inline: 12px;
     padding-top: 20px;
   }
 
-  .threadHead small {
-    display: none;
-  }
-  .threadHead {
-    gap: 4px;
-  }
   .userActions {
     opacity: 1;
   }

@@ -1,4 +1,8 @@
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import {
+  MorphPopover,
+  MorphPopoverTrigger,
+  MorphPopoverContent,
+} from "@thindesk/ui";
 import {
   ArrowLeft,
   Check,
@@ -7,9 +11,9 @@ import {
   Sparkles,
   ChevronRight,
 } from "lucide-react";
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useState, type RefObject, type KeyboardEvent } from "react";
 import { useAui } from "@assistant-ui/react";
-import { Button } from "../ui";
+import { MotionButton } from "@thindesk/ui";
 import { useComposerOptions } from "../../features/conversation/AssistantProvider";
 import type {
   AgentId,
@@ -22,7 +26,7 @@ import { readModels } from "../../api/models";
 export function ModelPicker({
   triggerRef,
 }: {
-  triggerRef: Ref<HTMLButtonElement>;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { options, configure, selectionReady } = useComposerOptions();
   const aui = useAui();
@@ -39,12 +43,13 @@ export function ModelPicker({
   }, [open, groups.length]);
   const selected = groups.find((group) => group.id === options.agent);
   const model = selected?.models.find((model) => model.id === options.model);
-  const label = !selectionReady ? "读取会话模型…" :
-    (options.agent === "pi" ? "Pi" : "Codex") +
-    " · " +
-    ((options.model && model?.name) ||
-      options.model ||
-      (groups.length ? "CLI 默认模型" : "读取模型…"));
+  const label = !selectionReady
+    ? "读取会话模型…"
+    : (options.agent === "pi" ? "Pi" : "Codex") +
+      " · " +
+      ((options.model && model?.name) ||
+        options.model ||
+        (groups.length ? "CLI 默认模型" : "读取模型…"));
   useEffect(
     () =>
       aui.modelContext.register({
@@ -69,7 +74,10 @@ export function ModelPicker({
     configure({
       ...options,
       agent: stage!,
-      effort: stage === options.agent && model.id === options.model ? options.effort : undefined,
+      effort:
+        stage === options.agent && model.id === options.model
+          ? options.effort
+          : undefined,
       model: model.id || current?.defaultModel || "",
       permission:
         stage === "pi" && options.permission === "工作区内修改"
@@ -77,13 +85,35 @@ export function ModelPicker({
           : options.permission,
     });
     setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
     setStage(null);
     setQuery("");
   }
+  function navigateMenu(event: KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const buttons = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)',
+      ),
+    );
+    if (!buttons.length) return;
+    event.preventDefault();
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? buttons.length - 1
+          : (i + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+            buttons.length;
+    buttons[next].focus();
+  }
+  const itemClass =
+    "flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted disabled:opacity-50";
   return (
-    <Dropdown.Root
+    <MorphPopover
+      className="min-w-0"
       open={open}
-      modal={false}
       onOpenChange={(value) => {
         setOpen(value);
         if (!value) {
@@ -92,11 +122,12 @@ export function ModelPicker({
         }
       }}
     >
-      <Dropdown.Trigger asChild>
-        <Button
+      <MorphPopoverTrigger>
+        <MotionButton
+          size="sm"
           ref={triggerRef}
           variant="ghost"
-          className="modelTrigger"
+          className="modelTrigger h-8 min-w-0 max-w-52 gap-1.5 rounded-xl px-2 text-xs font-normal"
           aria-label={"选择运行器和模型，当前：" + label}
           title={label}
           disabled={!selectionReady}
@@ -106,28 +137,40 @@ export function ModelPicker({
           ) : (
             <Code2 size={14} />
           )}
-          <span>{label}</span>
+          <span className="truncate">{label}</span>
           <ChevronDown size={12} />
-        </Button>
-      </Dropdown.Trigger>
-      <Dropdown.Portal>
-        <Dropdown.Content
-          className="ui-popup modelPicker"
-          side="top"
-          align="start"
-          sideOffset={8}
+        </MotionButton>
+      </MorphPopoverTrigger>
+
+      <MorphPopoverContent
+        className="w-[min(18rem,calc(100vw-24px))] p-1.5"
+        radius={12}
+        shadow={false}
+        side="top"
+        align="start"
+        sideOffset={8}
+      >
+        <div
+          className="modelPicker flex max-h-[min(460px,50dvh)] flex-col overflow-hidden"
+          role="menu"
+          aria-label="选择运行器和模型"
+          onKeyDown={navigateMenu}
         >
           {!stage ? (
             <>
-              <Dropdown.Label className="menuLabel">选择运行器</Dropdown.Label>
+              <div className="px-2.5 py-1 text-xs text-muted-foreground">
+                选择运行器
+              </div>
               {groups.length ? (
                 groups.map((group) => (
-                  <Dropdown.Item
-                    className="ui-menu-item"
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={itemClass}
                     key={group.id}
                     aria-label={group.name}
                     disabled={!group.available}
-                    onSelect={(event) => {
+                    onClick={(event) => {
                       event.preventDefault();
                       setStage(group.id);
                     }}
@@ -138,13 +181,13 @@ export function ModelPicker({
                       <Code2 size={16} />
                     )}
                     <span>{group.name}</span>
-                    <small>
+                    <small className="ml-auto text-[11px]">
                       {group.available
                         ? group.models.length - 1 + " 个模型"
                         : "未安装"}
                     </small>
                     <ChevronRight size={14} />
-                  </Dropdown.Item>
+                  </button>
                 ))
               ) : (
                 <div role="status" className="menuLabel">
@@ -154,28 +197,41 @@ export function ModelPicker({
             </>
           ) : (
             <>
-              <Dropdown.Item
-                className="ui-menu-item modelBack"
+              <button
+                type="button"
+                role="menuitem"
+                className={itemClass + " modelBack"}
                 aria-label="返回运行器"
-                onSelect={(event) => {
+                onClick={(event) => {
                   event.preventDefault();
                   setStage(null);
                   setQuery("");
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLElement>(
+                        '.modelPicker [role="menuitem"]',
+                      )
+                      ?.focus(),
+                  );
                 }}
               >
                 <ArrowLeft size={14} />
                 {current?.name} 模型
-              </Dropdown.Item>
+              </button>
               <input
-                className="ui-input modelSearch"
+                className="modelSearch mx-1 my-1 h-8 shrink-0 rounded-lg border-0 bg-muted px-2 text-sm outline-none"
                 autoFocus
                 aria-label={"搜索 " + current?.name + " 模型"}
                 placeholder="搜索模型…"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") setOpen(false);
-                  else if (event.key === "ArrowDown") {
+                  if (event.key === "Escape") {
+                    setOpen(false);
+                    setStage(null);
+                    setQuery("");
+                    triggerRef.current?.focus();
+                  } else if (event.key === "ArrowDown") {
                     event.preventDefault();
                     event.currentTarget.parentElement
                       ?.querySelector<HTMLElement>(
@@ -194,11 +250,13 @@ export function ModelPicker({
                       .includes(query.toLowerCase()),
                   )
                   .map((model) => (
-                    <Dropdown.Item
-                      className="ui-menu-item modelOption"
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={itemClass + " modelOption"}
                       key={model.id}
                       aria-label={model.id || "默认 " + current?.name}
-                      onSelect={() => choose(model)}
+                      onClick={() => choose(model)}
                     >
                       <span>
                         {model.name}
@@ -215,14 +273,14 @@ export function ModelPicker({
                       </span>
                       {options.agent === stage &&
                         options.model === model.id && <Check size={14} />}
-                    </Dropdown.Item>
+                    </button>
                   ))}
               </div>
               {current?.error && <p className="menuLabel">{current.error}</p>}
             </>
           )}
-        </Dropdown.Content>
-      </Dropdown.Portal>
-    </Dropdown.Root>
+        </div>
+      </MorphPopoverContent>
+    </MorphPopover>
   );
 }

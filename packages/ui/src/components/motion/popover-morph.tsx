@@ -530,6 +530,7 @@ function MorphPopoverSurface({
       <motion.div
         ref={ctx.contentRef}
         id={ctx.contentId}
+        data-slot="beui-popover"
         role="dialog"
         aria-labelledby={ctx.triggerId}
         tabIndex={-1}

@@ -135,11 +135,11 @@ export function PromptInput({
     const measurement = measurementRef.current;
     if (!textarea || !measurement || textarea.value !== currentValue) return;
 
-    const lineHeight = 24;
-    const padding = parseFloat(getComputedStyle(textarea).paddingTop) + parseFloat(getComputedStyle(textarea).paddingBottom);
+    const lineHeight = 18;
+    const topPadding = 6;
     const nextHeight = Math.min(
-      Math.max(measurement.scrollHeight + padding, minRows * lineHeight + padding),
-      maxRows * lineHeight + padding,
+      Math.max(measurement.scrollHeight, minRows * lineHeight + topPadding),
+      maxRows * lineHeight + topPadding,
     );
     const height = `${nextHeight}px`;
     if (textarea.style.height !== height) textarea.style.height = height;
@@ -206,7 +206,7 @@ export function PromptInput({
       <div
         ref={measurementRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute inset-x-2 top-0 whitespace-pre-wrap px-2 text-sm leading-6 [overflow-wrap:break-word]"
+        className="pointer-events-none invisible absolute inset-x-2 top-0 whitespace-pre-wrap px-2 pt-1.5 text-sm leading-[18px] [overflow-wrap:break-word]"
       >
         {`${currentValue}\u200b`}
       </div>
@@ -220,7 +220,7 @@ export function PromptInput({
         {...textareaProps}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
-        className="scrollbar-hide block w-full resize-none overflow-y-auto bg-transparent px-2 pt-1.5 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/55"
+        className="scrollbar-hide block w-full resize-none overflow-y-auto border-0 bg-transparent px-2 pt-1.5 pb-0 text-sm leading-[18px] text-foreground outline-none placeholder:text-muted-foreground/55"
       />
 
       <div className="mt-1 flex min-h-8 items-center gap-1">

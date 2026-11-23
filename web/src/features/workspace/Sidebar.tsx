@@ -1,5 +1,22 @@
 import {
+  Archive,
+  Copy,
+  FilePlus2,
+  FileText,
+  MessageSquarePlus,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import {
   AnimatedSidebar,
+  AnimatedSidebarContent,
+  AnimatedSidebarGroup,
+  AnimatedSidebarGroupContent,
+  AnimatedSidebarGroupLabel,
+  AISidebar,
+  ResourceMenuAction,
+  type SidebarResource,
+  type SidebarResourceMenuControls,
   AnimatedSidebarMenu,
   AnimatedSidebarMenuItem,
   AnimatedSidebarMenuButton,
@@ -14,7 +31,7 @@ import {
 import { Button, Input } from "../../components/ui";
 import { SessionSourceIcon } from "../../components/SessionSourceIcon";
 import { useText } from "../../app/locale/text";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Dialog, type MenuItem, type Popover } from "../../components/Overlay";
 
@@ -104,10 +121,11 @@ export function Sidebar(p: Props) {
         : (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity),
     );
   const recent = sessions.filter((session) => messageCountOf(session));
-  function sessionMenu(el: HTMLElement, session: Session) {
-    p.menu(el, [
+  function sessionActions(session: Session) {
+    return [
       {
         label: "重命名",
+        icon: Pencil,
         action: () => {
           setRename(session);
           setName(session.title);
@@ -115,6 +133,7 @@ export function Sidebar(p: Props) {
       },
       {
         label: "复制为新会话",
+        icon: Copy,
         action: () => {
           void p
             .act({ action: "fork", session: session.id })
@@ -124,6 +143,7 @@ export function Sidebar(p: Props) {
       },
       {
         label: "删除会话",
+        icon: Trash2,
         action: () => {
           void p
             .act({ action: "delete-session", session: session.id })
@@ -133,13 +153,14 @@ export function Sidebar(p: Props) {
       },
       {
         label: "归档",
+        icon: Archive,
         action: () => {
           void p
             .act({ action: "archive", session: session.id })
             .catch((e) => setError(String(e)));
         },
       },
-    ]);
+    ];
   }
   function view(el: HTMLElement) {
     p.menu(el, [
@@ -168,161 +189,167 @@ export function Sidebar(p: Props) {
     label: string,
     action: (el: HTMLElement) => void,
   ) => (
-    <Button
-      variant="ghost"
-      className="iconButton"
+    <button
+      type="button"
+      className="grid size-5 place-items-center rounded-md p-0 text-muted-foreground"
       aria-label={tr(label)}
       title={tr(label)}
       onClick={(e) => action(e.currentTarget)}
     >
       <Icon name={icon} size={16} />
-    </Button>
+    </button>
   );
-  const sessionRow = (session: Session) => (
-    <div
-      key={session.id}
-      className={"sessionLine" + (p.active === session.id ? " active" : "")}
-      draggable={sort === "手动排序"}
-      onDragStart={(e) =>
-        e.dataTransfer.setData("application/x-thindesk-session", session.id)
-      }
-      onDragOver={(e) => {
-        if (
-          sort === "手动排序" &&
-          e.dataTransfer.types.includes("application/x-thindesk-session")
-        )
-          e.preventDefault();
-      }}
-      onDrop={(e) => {
-        if (sort !== "手动排序") return;
-        const from = e.dataTransfer.getData("application/x-thindesk-session");
-        if (
-          !from ||
-          from === session.id ||
-          !p.desk.sessions.some((item) => item.id === from)
-        )
-          return;
-        e.preventDefault();
-        const ids = sessions.map((item) => item.id).filter((id) => id !== from);
-        ids.splice(ids.indexOf(session.id), 0, from);
-        setOrder(ids);
-        localStorage.setItem("session-order", JSON.stringify(ids));
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        sessionMenu(e.currentTarget, session);
-      }}
-    >
-      <Button
-        variant="ghost"
-        className="sessionRow"
-        title={session.title + "\n" + workspaceName(p.desk, session.workspace)}
-        onClick={() => {
-          setSearch(false);
-          setTerm("");
-          p.select(session);
-        }}
-      >
-        <SessionSourceIcon channel={session.channel} />
-        <span>{session.title}</span>
-      </Button>
-      <Button
-        variant="ghost"
-        aria-label={session.title + " 的菜单"}
-        className="sessionMenu"
-        onClick={(e) => sessionMenu(e.currentTarget, session)}
-      >
-        <Icon name="more" size={14} />
-      </Button>
-    </div>
-  );
-  function projectRow(path: string) {
-    const members = sessions.filter((session) => session.workspace === path);
+  const byId = new Map(sessions.map((session) => [session.id, session]));
+  function reorderBefore(from: string, target: string) {
+    if (from === target || !byId.has(from) || !byId.has(target)) return;
+    const ids = sessions
+      .map((session) => session.id)
+      .filter((id) => id !== from);
+    ids.splice(ids.indexOf(target), 0, from);
+    setOrder(ids);
+    localStorage.setItem("session-order", JSON.stringify(ids));
+  }
+  const resource = (session: Session): SidebarResource => ({
+    id: session.id,
+    kind: "file",
+    label: session.title,
+    menuLabel: session.title + " 的菜单",
+    title: session.title + "\n" + workspaceName(p.desk, session.workspace),
+  });
+  const expanded = new Set<string>();
+  const pageActions = new Map<string, () => void>();
+  const buckets = new Map<string, Session[]>();
+  for (const session of sessions) {
+    const members = buckets.get(session.workspace);
+    if (members) members.push(session);
+    else buckets.set(session.workspace, [session]);
+  }
+  const sample = p.desk.sessions.find(
+    (session) => session.sampleUsage,
+  )?.workspace;
+  const projects = p.desk.workspaces.map((path): SidebarResource => {
+    const members = buckets.get(path) || [];
     const rows = members.filter((session) => messageCountOf(session));
-    const blanks = members.filter((session) => !messageCountOf(session));
     const required = rows
       .slice(0, 50)
       .reduce(
-        (limit, session, index) =>
+        (limit, session, i) =>
           session.id === p.active || session.running || session.pendingApproval
-            ? Math.max(limit, index + 1)
+            ? Math.max(limit, i + 1)
             : limit,
         5,
       );
-    const limit = Math.max(required, limits[path] || 0),
-      remaining = Math.max(0, rows.length - limit);
-    const expanded =
-      expansion[path] ??
-      path ===
-        p.desk.sessions.find((session) => session.sampleUsage)?.workspace;
-    return (
-      <div key={path} className="projectGroup">
-        <div className="folderHeading">
-          <Button
-            variant="ghost"
-            aria-expanded={expanded}
-            title={path}
-            onClick={() => {
-              setExpansion((previous) => ({ ...previous, [path]: !expanded }));
-              if (expanded)
-                setLimits((previous) => ({ ...previous, [path]: 0 }));
-            }}
-          >
-            <Icon name="down" size={12} />
-            <Icon name="folder" />
-            <span>{workspaceName(p.desk, path)}</span>
-          </Button>
-          <Button
-            variant="ghost"
-            className="newInFolder"
-            aria-label={workspaceName(p.desk, path) + " 的项目菜单"}
-            onClick={(e) =>
-              p.menu(e.currentTarget, [
-                {
-                  label: "删除",
-                  action: () => {
-                    void p
-                      .act({ action: "delete-workspace", path })
-                      .catch((error) => setError(String(error)));
-                  },
-                },
-              ])
-            }
-          >
-            <Icon name="more" size={16} />
-          </Button>
-          <Button
-            variant="ghost"
-            className="newInFolder"
-            title="新建会话"
-            aria-label={"在 " + path + " 中新建会话"}
-            onClick={() => p.newChat(path)}
-          >
-            <Icon name="edit" size={16} />
-          </Button>
-        </div>
-        {expanded && (
-          <div className="projectSessions">
-            {blanks.map(sessionRow)}
-            {rows.slice(0, limit).map(sessionRow)}
-            {rows.length > required && (
-              <Button
-                variant="ghost"
-                className="sessionOverflow"
-                aria-expanded={!remaining}
-                onClick={() =>
-                  setLimits((previous) => ({
-                    ...previous,
-                    [path]: remaining ? limit + 5 : 0,
-                  }))
-                }
-              >
-                {remaining ? "展开其余 " + remaining + " 个会话" : "收起"}
-              </Button>
-            )}
-          </div>
+    const limit = Math.max(required, limits[path] || 0);
+    const remaining = Math.max(0, rows.length - limit);
+    const children = [
+      ...members.filter((s) => !messageCountOf(s)),
+      ...rows.slice(0, limit),
+    ].map(resource);
+    if (rows.length > required) {
+      const id = "page:" + path;
+      pageActions.set(id, () =>
+        setLimits((prev) => ({ ...prev, [path]: remaining ? limit + 5 : 0 })),
+      );
+      children.push({
+        id,
+        label: remaining ? "展开其余 " + remaining + " 个会话" : "收起",
+        kind: "file",
+        hideMenu: true,
+      });
+    }
+    if (expansion[path] ?? path === sample) expanded.add(path);
+    const label = workspaceName(p.desk, path);
+    return {
+      id: path,
+      title: path,
+      label,
+      menuLabel: label + " 的项目菜单",
+      kind: "folder",
+      children,
+    };
+  });
+  function selectResource(id: string) {
+    if (pageActions.has(id)) {
+      pageActions.get(id)!();
+      return;
+    }
+    const session = byId.get(id);
+    if (session) {
+      setSearch(false);
+      setTerm("");
+      p.select(session);
+    }
+  }
+  function renderMenu(
+    item: SidebarResource,
+    { close }: SidebarResourceMenuControls,
+  ) {
+    const session = byId.get(item.id);
+    const actions = session
+      ? sessionActions(session)
+      : [
+          {
+            label: "新建会话",
+            icon: FilePlus2,
+            action: () => p.newChat(item.id),
+          },
+          {
+            label: "删除",
+            icon: Trash2,
+            action: () =>
+              void p
+                .act({ action: "delete-workspace", path: item.id })
+                .catch((e) => setError(String(e))),
+          },
+        ];
+    return actions.map((action) => (
+      <Fragment key={action.label}>
+        {action.icon === Trash2 && (
+          <div aria-hidden="true" className="my-1 h-px bg-border" />
         )}
-      </div>
+        <ResourceMenuAction
+          icon={action.icon}
+          onSelect={() => {
+            close();
+            action.action();
+          }}
+        >
+          {tr(action.label)}
+        </ResourceMenuAction>
+      </Fragment>
+    ));
+  }
+  const treeProps = {
+    fixedStructure: true,
+    activeId: p.active,
+    onActiveChange: selectResource,
+    renderMenu,
+    onReorderBefore: sort === "手动排序" ? reorderBefore : undefined,
+    renderIcon: (item: SidebarResource) => {
+      if (item.hideMenu) return <Icon name="down" size={14} />;
+      if (item.kind !== "file") return undefined;
+      const session = byId.get(item.id);
+      return session?.channel ? (
+        <SessionSourceIcon channel={session.channel} />
+      ) : (
+        <FileText className="size-4" data-channel="web" />
+      );
+    },
+  };
+  function groupLabel(key: string, title: string, actions?: React.ReactNode) {
+    return (
+      <AnimatedSidebarGroupLabel className="mb-1 flex h-8 shrink-0 items-start gap-1 px-2 text-xs font-medium normal-case tracking-normal">
+        <button
+          type="button"
+          className="flex-1 rounded-sm p-0 text-left"
+          aria-label={title}
+          aria-expanded={sections[key] !== false}
+          onClick={() => toggleSection(key)}
+        >
+          {tr(title)}
+        </button>
+        {actions}
+      </AnimatedSidebarGroupLabel>
     );
   }
   return (
@@ -332,65 +359,53 @@ export function Sidebar(p: Props) {
       className="min-h-0"
       panelClassName="h-full bg-background"
     >
-      <div className="sidebar">
-        <header className="logo">
-          <Button
-            variant="ghost"
-            onClick={() => p.newChat()}
-            aria-label="ThinDesk 首页"
-          >
-            <strong>ThinDesk</strong>
-          </Button>
-          {iconButton("sidebar", "收起侧边栏", p.toggle)}
-        </header>
-        <nav className="sidebarPrimary" aria-label="主要导航">
-          <AnimatedSidebarMenu className="m-0 gap-1 p-0">
-            <AnimatedSidebarMenuItem>
-              <AnimatedSidebarMenuButton
-                className="font-normal"
-                icon={<Icon name="edit" size={16} />}
-                onSelect={() => p.newChat()}
-                aria-label={tr("新建会话")}
-              >
-                {tr("新聊天")}
-              </AnimatedSidebarMenuButton>
-            </AnimatedSidebarMenuItem>
-            <AnimatedSidebarMenuItem>
-              <AnimatedSidebarMenuButton
-                className="font-normal"
-                icon={<Icon name="mode" size={16} />}
-                isActive={p.active === PERSONAL_SESSION_ID}
-                onSelect={p.personal}
-              >
-                {tr("个人助手")}
-              </AnimatedSidebarMenuButton>
-            </AnimatedSidebarMenuItem>
-            <AnimatedSidebarMenuItem>
-              <AnimatedSidebarMenuButton
-                className="font-normal"
-                icon={<Icon name="pref0" size={16} />}
-                onSelect={p.settings}
-              >
-                {tr("设置")}
-              </AnimatedSidebarMenuButton>
-            </AnimatedSidebarMenuItem>
-          </AnimatedSidebarMenu>
-        </nav>
-        <div className="workspaceList">
-          <div className="workspaceHeading">
-            <Button
-              variant="ghost"
-              className="sidebarSectionToggle"
-              aria-label="项目"
-              aria-expanded={sections.projects !== false}
-              onClick={() => toggleSection("projects")}
-            >
-              <Icon name="down" size={12} />
-              {tr("项目")}
-            </Button>
-            {iconButton("sliders", "整理与排序", view)}
-            {iconButton("plus", "创建项目", p.pick)}
-          </div>
+      <AnimatedSidebarContent className="gap-4 overflow-hidden px-2 py-4">
+        <AnimatedSidebarGroup className="shrink-0 px-1 py-0">
+          <AnimatedSidebarGroupContent>
+            <nav aria-label="主要导航">
+              <AnimatedSidebarMenu className="m-0 gap-1 p-0">
+                <AnimatedSidebarMenuItem>
+                  <AnimatedSidebarMenuButton
+                    className="font-normal"
+                    icon={<MessageSquarePlus className="size-4" />}
+                    onSelect={() => p.newChat()}
+                    aria-label={tr("新建会话")}
+                  >
+                    {tr("新聊天")}
+                  </AnimatedSidebarMenuButton>
+                </AnimatedSidebarMenuItem>
+                <AnimatedSidebarMenuItem>
+                  <AnimatedSidebarMenuButton
+                    className="font-normal"
+                    icon={<Icon name="mode" size={16} />}
+                    isActive={p.active === PERSONAL_SESSION_ID}
+                    onSelect={p.personal}
+                  >
+                    {tr("个人助手")}
+                  </AnimatedSidebarMenuButton>
+                </AnimatedSidebarMenuItem>
+                <AnimatedSidebarMenuItem>
+                  <AnimatedSidebarMenuButton
+                    className="font-normal"
+                    icon={<Icon name="pref0" size={16} />}
+                    onSelect={p.settings}
+                  >
+                    {tr("设置")}
+                  </AnimatedSidebarMenuButton>
+                </AnimatedSidebarMenuItem>
+              </AnimatedSidebarMenu>
+            </nav>
+          </AnimatedSidebarGroupContent>
+        </AnimatedSidebarGroup>
+        <AnimatedSidebarGroup className="min-h-0 flex-1 px-1 py-0">
+          {groupLabel(
+            "projects",
+            "项目",
+            <>
+              {iconButton("sliders", "整理与排序", view)}
+              {iconButton("plus", "创建项目", p.pick)}
+            </>,
+          )}
           {search && (
             <Input
               autoFocus
@@ -406,44 +421,57 @@ export function Sidebar(p: Props) {
               }}
             />
           )}
-          {!term && layout === "分项目显示" && sections.projects !== false && (
-            <section className="projectList" aria-label="项目列表">
-              {p.desk.workspaces.map(projectRow)}
-              {!p.desk.workspaces.length && (
-                <p className="sidebarEmpty">创建项目，开始工作</p>
-              )}
-            </section>
-          )}
-          <section className="recentList" aria-label="最近会话">
-            <h2>
-              <Button
-                variant="ghost"
-                className="sidebarSectionToggle"
-                aria-label="最近"
-                aria-expanded={sections.recent !== false}
-                onClick={() => toggleSection("recent")}
-              >
-                <Icon name="down" size={12} />
-                {tr("最近")}
-              </Button>
-            </h2>
-            {sections.recent !== false && (
-              <>
-                {recent.slice(0, recentLimit).map(sessionRow)}
-                {recent.length > recentLimit && (
-                  <Button
-                    variant="ghost"
-                    className="sessionOverflow"
-                    onClick={() => setRecentLimit((limit) => limit + 20)}
-                  >
-                    显示更多会话
-                  </Button>
+          <AnimatedSidebarGroupContent className="relative min-h-0 flex-1 overflow-hidden">
+            <div className="h-full overflow-y-auto overscroll-contain pb-8 [overflow-anchor:none] [scrollbar-width:none]">
+              {!term &&
+                layout === "分项目显示" &&
+                sections.projects !== false && (
+                  <section className="projectList" aria-label="项目列表">
+                    <AISidebar
+                      {...treeProps}
+                      ariaLabel="项目会话"
+                      items={projects}
+                      expanded={expanded}
+                      onToggleFolder={(path, open) => {
+                        setExpansion((prev) => ({ ...prev, [path]: open }));
+                        if (!open)
+                          setLimits((prev) => ({ ...prev, [path]: 0 }));
+                      }}
+                    />
+                    {!projects.length && (
+                      <p className="sidebarEmpty">创建项目，开始工作</p>
+                    )}
+                  </section>
                 )}
-                {!recent.length && <p className="sidebarEmpty">暂无会话</p>}
-              </>
-            )}
-          </section>
-        </div>
+              <section className="recentList mt-4" aria-label="最近会话">
+                {groupLabel("recent", "最近")}
+                {sections.recent !== false && (
+                  <>
+                    <AISidebar
+                      {...treeProps}
+                      ariaLabel="最近会话列表"
+                      items={recent.slice(0, recentLimit).map(resource)}
+                    />
+                    {recent.length > recentLimit && (
+                      <button
+                        type="button"
+                        className="p-2 text-xs text-muted-foreground"
+                        onClick={() => setRecentLimit((limit) => limit + 20)}
+                      >
+                        显示更多会话
+                      </button>
+                    )}
+                    {!recent.length && <p className="sidebarEmpty">暂无会话</p>}
+                  </>
+                )}
+              </section>
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background to-transparent"
+            />
+          </AnimatedSidebarGroupContent>
+        </AnimatedSidebarGroup>
         {error && (
           <div role="alert">
             {error}
@@ -492,7 +520,7 @@ export function Sidebar(p: Props) {
             </form>
           </Dialog>
         )}
-      </div>
+      </AnimatedSidebarContent>
     </AnimatedSidebar>
   );
 }
