@@ -19,6 +19,7 @@ import { TranscriptMessage } from "./TranscriptMessage";
 
 type Props = {
   headerActions: React.ReactNode;
+  headerStats: React.ReactNode;
   toggleLabel: string;
   session: Session;
   recover: (
@@ -37,6 +38,7 @@ type Props = {
 };
 export function Thread({
   headerActions,
+  headerStats,
   toggleLabel,
   session,
   recover,
@@ -110,6 +112,7 @@ export function Thread({
       <ChatAppHeader
         toggleLabel={toggleLabel}
         title={session.title}
+        stats={headerStats}
         subtitle={[
           session.channel || "网页",
           session.agent === "pi" ? "Pi" : session.agent ? "Codex" : undefined,

@@ -146,13 +146,6 @@ main {
   padding: 0 23px 0 16px;
 }
 
-.threadUsage {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--secondary-label);
-  font-size: 12px;
-}
 .turnUsage > summary {
   display: flex;
   align-items: center;
@@ -181,11 +174,31 @@ main {
   box-shadow: 0 3px 12px #0001;
 }
 .threadUsage {
-  min-height: 30px;
-  justify-content: center;
-  padding: 4px 8px;
-  gap: 12px;
-  flex-wrap: wrap;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 46rem) {
+  .threadHead[data-has-stats] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: auto;
+    min-height: 56px;
+    gap: 0 8px;
+    padding: 6px 8px 2px;
+  }
+  .threadHead .threadUsage {
+    grid-area: 2 / 1 / 3 / -1;
+    flex-wrap: wrap;
+  }
+  .threadHead .threadUsage :is(button, summary) {
+    padding-inline: 4px;
+  }
 }
 
 .threadUsage details {
@@ -205,8 +218,10 @@ main {
   background: var(--hover);
 }
 .threadUsage details p {
+  margin: 0;
+  white-space: normal;
   position: absolute;
-  bottom: 100%;
+  top: 100%;
   left: 0;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -215,10 +230,6 @@ main {
   width: max-content;
   max-width: 230px;
   z-index: 2;
-}
-.threadUsage details:last-child p {
-  left: auto;
-  right: 0;
 }
 .contextGauge {
   corner-shape: round;
@@ -1135,7 +1146,6 @@ kbd {
 .conversation:not(.hasThread) .recentSessions { min-width: 0; }
 .recentSessions .recentCopy { overflow: hidden; }
 
-.threadUsage .usageContextButton { display: inline-flex; gap: 6px; height: 24px; min-height: 0; padding: 1px 8px; color: inherit; font-size: inherit; line-height: 20px; border-radius: 8px; }
 
 /* Chat App occupies the available viewport. The upstream sidebar owns its mobile sheet. */
 body { font-size: 14px; --sidebar-width-mobile: 18rem; }

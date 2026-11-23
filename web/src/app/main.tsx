@@ -39,7 +39,7 @@ import { Picker } from "../features/workspace/Picker";
 import { Composer } from "../features/composer/Composer";
 import { Settings, type Preferences } from "../features/settings/Settings";
 import { Jobs } from "../features/panels/Jobs";
-import { ContextUsageButton, ThreadUsage } from "../features/conversation/ThreadUsage";
+import { ThreadUsage } from "../features/conversation/ThreadUsage";
 import { Insights } from "../features/insights/Insights";
 import { Inspector } from "../features/panels/Inspector";
 const Thread = lazy(() =>
@@ -295,12 +295,11 @@ function App() {
     return () => document.removeEventListener("keydown", listen);
   });
   const toggleLabel = mobile || collapsed ? "打开侧边栏" : "收起侧边栏";
-  const openInsights = () => navigate("上下文洞察");
+  const headerStats = hasMessages && current ? (
+    <ThreadUsage session={current} openInsights={() => navigate("上下文洞察")} />
+  ) : null;
   const headerActions = (
     <>
-      {hasMessages && current && (
-        <ContextUsageButton usage={current.tokenUsage} onClick={openInsights} />
-      )}
       {hasMessages && (
         <MotionButton
           size="icon"
@@ -334,6 +333,7 @@ function App() {
     <>
       <ChatAppHeader
         title={current?.title}
+        stats={headerStats}
         toggleLabel={toggleLabel}
         actions={headerActions}
       />
@@ -504,6 +504,7 @@ function App() {
                   <Suspense fallback={loadingThread}>
                     <Thread
                       key={current.id}
+                      headerStats={headerStats}
                       headerActions={headerActions}
                       toggleLabel={toggleLabel}
                       menu={menu}
@@ -599,12 +600,6 @@ function App() {
                     />
                   )}
                 </div>
-                {hasMessages && current && (
-                  <ThreadUsage
-                    session={current}
-                    openInsights={openInsights}
-                  />
-                )}
               </div>
             ) : page === "自动化任务" ? (
               <Jobs desk={desk} act={update} />

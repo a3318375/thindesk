@@ -6,17 +6,19 @@ import { AnimatedSidebarTrigger } from "../motion/animated-sidebar";
 export function ChatAppHeader({
   title,
   subtitle,
+  stats,
   actions,
   toggleLabel,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
+  stats?: ReactNode;
   actions?: ReactNode;
   toggleLabel: string;
 }) {
   return (
-    <header className="threadHead flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header data-has-stats={stats ? "" : undefined} className="threadHead flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+      <div className="mr-auto flex min-w-0 items-center gap-2.5">
         <AnimatedSidebarTrigger
           aria-label={toggleLabel}
           className="text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -37,6 +39,7 @@ export function ChatAppHeader({
           )}
         </div>
       </div>
+      {stats}
       <div className="flex shrink-0 items-center gap-1">{actions}</div>
     </header>
   );

@@ -1,10 +1,9 @@
 import { MotionButton } from "@thindesk/ui";
-import { Button } from "../../components/ui";
 import type { Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
 import { compact, tokensOf, turnsOf } from "../usage";
 
-export function ContextUsageButton({
+function ContextUsageButton({
   usage,
   onClick,
 }: {
@@ -54,7 +53,7 @@ export function ThreadUsage({
   const input = actual?.total.inputTokens ?? tokens;
   const hit = input ? Math.round((100 * cached) / input) : 0;
   return (
-    <footer className="threadUsage" aria-label="会话统计">
+    <div role="group" className="threadUsage" aria-label="会话统计">
       <details name="thread-stat">
         <summary>
           <Icon name="gauge" size={16} />
@@ -66,16 +65,18 @@ export function ThreadUsage({
         </p>
       </details>
       {(actual || usage) && (
-        <Button
+        <MotionButton
+          size="sm"
           variant="ghost"
-          className="usageContextButton"
+          className="gap-1.5 px-2 text-xs tabular-nums text-muted-foreground"
           aria-label="查看上下文与用量"
           onClick={openInsights}
         >
           <Icon name="database" size={16} />
           {compact(tokens)} tok · 缓存命中 {hit}%
-        </Button>
+        </MotionButton>
       )}
-    </footer>
+      <ContextUsageButton usage={actual} onClick={openInsights} />
+    </div>
   );
 }

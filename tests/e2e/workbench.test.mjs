@@ -1470,7 +1470,7 @@ test("刷新和重新打开长会话定位末尾，手动上翻不被内容变�
   } finally { await page.close(); }
 });
 
-test("底部统计打开完整洞察，按模型计价、筛选与返回保留草稿", async () => {
+test("标题栏统计打开完整洞察，按模型计价、筛选与返回保留草稿", async () => {
   const db = new DatabaseSync(join(root, "workspace.sqlite"));
   const state = JSON.parse(JSON.stringify(readStoredDesk(db)));
   const session = state.sessions[0];
@@ -1530,14 +1530,29 @@ test("底部统计打开完整洞察，按模型计价、筛选与返回保留�
     await insights.getByRole("button", { name: "返回会话", exact: true }).click();
     assert.equal(await input.inputValue(), "保留未发出的草稿");
     await page.getByRole("button", { name: "移除 草稿附件.txt", exact: true }).waitFor();
-    await page.setViewportSize({ width: 320, height: 844 });
     const header = page.locator(".threadHead");
-    const gauge = header.getByRole("button", { name: "上下文已用 15%", exact: true });
-    const gaugeBox = await gauge.boundingBox();
-    const titleBox = await header.locator('[data-slot="chat-title"]').boundingBox();
-    const menuBox = await header.getByRole("button", { name: "会话操作" }).boundingBox();
-    assert.ok(titleBox.width > 0 && titleBox.x + titleBox.width <= gaugeBox.x);
-    assert.ok(gaugeBox.x + gaugeBox.width <= menuBox.x && menuBox.x + menuBox.width <= 320);
+    const statsGroup = header.getByRole("group", { name: "会话统计" });
+    const turns = statsGroup.locator("summary");
+    const amount = statsGroup.getByRole("button", { name: "查看上下文与用量" });
+    const gauge = statsGroup.getByRole("button", { name: "上下文已用 15%" });
+    for (const width of [1366, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const [turnsBox, amountBox, gaugeBox, viewBox, menuBox, titleBox] = await Promise.all([
+        turns, amount, gauge, header.getByRole("button", { name: "会话视图" }),
+        header.getByRole("button", { name: "会话操作" }), header.locator('[data-slot="chat-title"]'),
+      ].map(locator => locator.boundingBox()));
+      assert.ok(turnsBox.x + turnsBox.width <= amountBox.x && amountBox.x + amountBox.width <= gaugeBox.x, JSON.stringify({width, turnsBox, amountBox, gaugeBox, viewBox}));
+      assert.ok(titleBox.width > 0 && viewBox.x + viewBox.width <= menuBox.x);
+      if (width === 1366) {
+        assert.ok(titleBox.x + titleBox.width <= turnsBox.x && gaugeBox.x + gaugeBox.width <= viewBox.x);
+      } else {
+        assert.ok(turnsBox.y >= viewBox.y + viewBox.height && gaugeBox.x + gaugeBox.width <= width);
+      }
+      await turns.click();
+      const popup = await statsGroup.locator("details p").boundingBox();
+      assert.ok(popup.y >= turnsBox.y + turnsBox.height && popup.x >= 0 && popup.x + popup.width <= width);
+      await turns.click();
+    }
     await gauge.click();
     await insights.getByText("Token 统计", { exact: true }).waitFor();
   } finally { await page.close(); }
