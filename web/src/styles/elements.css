@@ -9,11 +9,14 @@
 @source "../components/assistant-ui";
 @source "../../../packages/ui/src";
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@theme static {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
 @theme inline {
   --spacing: 4px;
   --text-xs: 12px;
   --text-sm: 14px;
-  --text-base: var(--message-size, 16px);
   --text-lg: 18px;
   --text-xl: 20px;
   --color-background: var(--background);
@@ -70,6 +73,7 @@
 }
 
 @layer base {
+  :where(code, kbd, samp, pre) { font-family: var(--font-mono); }
   /* The official chat cards rely on Tailwind Preflight's zero margins and padding. */
   :where(.agentRequest, [data-slot="image-generation"]) :where(*) {
     margin: 0;

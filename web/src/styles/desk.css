@@ -9,14 +9,8 @@ html {
   --soft: var(--muted-background);
   --hover: var(--hover-background);
   --blue: var(--accent-foreground);
-  --code-font: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font:
-    100%/1.5 ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  --code-font: var(--font-mono);
+  font: 100%/1.5 var(--font-sans);
   color: var(--fg);
   background: var(--side);
 }
@@ -681,7 +675,7 @@ main {
   background: #181a1e;
   color: #eee;
   flex: 1;
-  font: 14px monospace;
+  font: 14px var(--font-mono);
   padding: 16px;
 }
 .attachment {
@@ -1143,7 +1137,11 @@ kbd {
 
 
 /* Chat App occupies the available viewport. The upstream sidebar owns its mobile sheet. */
-body { font-size: 14px; --sidebar-width-mobile: 18rem; }
+body {
+  --sidebar-width-mobile: 18rem;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
 
 .agentRequest { width: 100%; }
 [data-composer] .ui-icon-button { width: 2rem; height: 2rem; min-height: 2rem; }

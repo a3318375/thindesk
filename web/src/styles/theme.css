@@ -33,10 +33,6 @@
 
 /* beUI Current, as used by the upstream Chat App. */
 :is([data-slot="sidebar-wrapper"], [data-mobile="true"][role="dialog"], [data-slot="beui-popover"]) {
-  font-family: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  --code-font: "Geist Mono Variable", ui-monospace, monospace;
   --border: oklch(15% 0 0 / 0.06);
   --muted-foreground: oklch(50% 0 0);
   --primary: #0285f7;

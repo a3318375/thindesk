@@ -723,6 +723,14 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
     await page.locator('[data-slot="run-activity"] > div > button[aria-controls]').click();
     await page.getByRole("button", { name: /^终端/ }).click();
     await page.locator(".commandRecord pre").waitFor();
+    const input = page.getByRole("textbox", { name: "消息" });
+    const typography = await input.evaluate(el => ({
+      font: getComputedStyle(el).fontFamily.split(",")[0],
+      size: getComputedStyle(el).fontSize,
+      line: getComputedStyle(el).lineHeight,
+      code: getComputedStyle(document.querySelector(".markdown pre")).fontFamily.split(",")[0],
+    }));
+    assert.deepEqual(typography, {font: '"Geist Variable"', size: "14px", line: "24px", code: '"Geist Mono Variable"'});
     for (const width of [1382, 390]) {
       await page.setViewportSize({ width, height: 790 });
       const dimensions = await page.evaluate(() => {
@@ -739,7 +747,6 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
       assert.ok(dimensions.buttonWidthDelta < 1, JSON.stringify(dimensions));
       assert.ok(dimensions.overflow <= 1, JSON.stringify(dimensions));
       assert.ok(dimensions.pageOverflow <= 1, JSON.stringify(dimensions));
-      const input = page.getByRole("textbox", { name: "消息" });
       for (const value of ["", "一行文字"]) {
         await input.fill(value);
         const size = await input.evaluate(el => ({ height: el.clientHeight, content: el.scrollHeight }));
@@ -1090,7 +1097,9 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
     await page.setViewportSize({ width: 1912, height: 922 });
     const views = page.getByRole("button", { name: "整理与排序", exact: true });
     await views.click();
-    await page.getByRole("menuitem", { name: "整理侧边栏", exact: true }).hover();
+    const organize = page.getByRole("menuitem", { name: "整理侧边栏", exact: true });
+    assert.equal(await organize.evaluate(el => getComputedStyle(el).fontFamily.split(",")[0]), '"Geist Variable"');
+    await organize.hover();
     await page.getByRole("menuitem", { name: "合并显示", exact: true }).click();
     assert.equal(await page.locator(".projectList").count(), 0);
     await views.click();
