@@ -26,6 +26,7 @@ export { TodoList } from "./components/agents/todo-list";
 export { AgentActivity } from "./components/agents/agent-activity";
 export { PromptInput } from "./components/agents/prompt-input";
 export { Button as MotionButton } from "./components/motion/button";
+export { PercentIndicator } from "./components/motion/loader";
 export { ThinkingShimmer } from "./components/agents/loading-states/thinking-shimmer";
 export {
   AISidebar,

@@ -1619,11 +1619,21 @@ test("标题栏统计打开完整洞察，按模型计价、筛选与返回保�
     await page.getByRole("button", { name: "移除 草稿附件.txt", exact: true }).waitFor();
     const header = page.locator(".threadHead");
     const statsGroup = header.getByRole("group", { name: "会话统计" });
+    const quota = statsGroup.getByRole("button", { name: "Codex 周额度剩余 61%" });
     const turns = statsGroup.locator("summary");
     const amount = statsGroup.getByRole("button", { name: "查看上下文与用量" });
     const gauge = statsGroup.getByRole("button", { name: "上下文已用 15%" });
     for (const width of [1366, 320]) {
       await page.setViewportSize({ width, height: 844 });
+      await quota.click();
+      const limits = page.getByRole("dialog", { name: "Codex 周额度剩余 61%" });
+      await limits.getByText("5 小时额度剩余 0%").waitFor();
+      await limits.getByText("周额度剩余 61%").waitFor();
+      assert.equal(await limits.getByText(/重置/).count(), 2);
+      const limitsBox = await limits.boundingBox();
+      assert.ok(limitsBox.x >= 0 && limitsBox.x + limitsBox.width <= width);
+      await page.keyboard.press("Escape");
+      await limits.waitFor({ state: "hidden" });
       const [turnsBox, amountBox, gaugeBox, viewBox, menuBox, titleBox] = await Promise.all([
         turns, amount, gauge, header.getByRole("button", { name: "会话视图" }),
         header.getByRole("button", { name: "会话操作" }), header.locator('[data-slot="chat-title"]'),
@@ -1642,6 +1652,24 @@ test("标题栏统计打开完整洞察，按模型计价、筛选与返回保�
     }
     await gauge.click();
     await insights.getByText("Token 统计", { exact: true }).waitFor();
+  } finally { await page.close(); }
+});
+
+test("新聊天在额度接口不可用时显示未知值，恢复后展示满额", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route("**/api/codex/quota", route => route.fulfill({ status: 503 }));
+    await page.goto(url);
+    const unknown = page.getByRole("button", { name: "Codex 额度暂不可用" });
+    await unknown.waitFor();
+    assert.equal(await unknown.innerText(), "—");
+    await page.route("**/api/codex/quota", route => route.fulfill({
+      json: { windows: [{ remainingPercent: 100, durationMinutes: 300, resetsAt: null }] },
+    }));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const full = page.getByRole("button", { name: "Codex 5 小时额度剩余 100%" });
+    await full.waitFor();
+    assert.equal(await full.innerText(), "100%");
   } finally { await page.close(); }
 });
 

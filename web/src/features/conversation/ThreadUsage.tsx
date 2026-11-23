@@ -2,6 +2,7 @@ import { MotionButton } from "@thindesk/ui";
 import type { Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
 import { compact, tokensOf, turnsOf } from "../usage";
+import { CodexQuota } from "./CodexQuota";
 
 function ContextUsageButton({
   usage,
@@ -77,6 +78,7 @@ export function ThreadUsage({
         </MotionButton>
       )}
       <ContextUsageButton usage={actual} onClick={openInsights} />
+      <CodexQuota />
     </div>
   );
 }

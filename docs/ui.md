@@ -38,6 +38,7 @@
 | ToolApproval、ApprovalCard | 授权按官方示例传入操作标题、工具名、原因和参数。命令使用 ToolApprovalCode，详情默认展开，已处理的记录可再次查看。按钮对应运行器支持的授权范围。分步问题从请求字段生成选项、自由回答和步骤。允许返回修改，密文输入使用密码控件。选择、分步切换和回答回执均由 ApprovalCard 展示。提交期间锁定操作，服务端确认后更新状态。 |
 | Image Viewer | 草稿与已发送的上传图片使用 [beUI Image Viewer](https://beui.dev/components/motion/image-viewer)。同一条消息共用一个图库，点缩略图展开，查看时可切图、缩放和下载当前原图。 |
 | ImageGeneration | 回复正文中的图片沿用官方加载组件，状态和分辨率来自浏览器实际读取的图片。 |
+| Loader Percent | 选择 Codex 时，聊天标题栏用 [Percent](https://beui.dev/components/motion/loader) 的数字和细条显示账户剩余额度，已有会话中紧跟上下文占用。优先展示周额度，点击可看所有返回的窗口及本地重置时间。百分比随可见页面的额度查询更新，缺少数据时显示「—」。 |
 
 后续引入 affectUI 时，按功能从 `@thindesk/ui` 导出对应组件，使用聊天页现有的主题 token 和内容宽度。各组件的运动方式可以保留，例如一条新工具事件的出现、一个子代理分支的完成。产品状态继续由运行器和服务端决定。
 

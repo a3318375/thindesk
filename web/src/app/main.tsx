@@ -40,6 +40,7 @@ import { Composer } from "../features/composer/Composer";
 import { Settings, type Preferences } from "../features/settings/Settings";
 import { Jobs } from "../features/panels/Jobs";
 import { ThreadUsage } from "../features/conversation/ThreadUsage";
+import { CodexQuota } from "../features/conversation/CodexQuota";
 import { Insights } from "../features/insights/Insights";
 import { Inspector } from "../features/panels/Inspector";
 const Thread = lazy(() =>
@@ -300,6 +301,7 @@ function App() {
   ) : null;
   const headerActions = (
     <>
+      {!hasMessages && <CodexQuota />}
       {hasMessages && (
         <MotionButton
           size="icon"

@@ -518,6 +518,11 @@ function Percent({ size, speed, reduce }: PartProps) {
     return () => clearInterval(id);
   }, [speed, reduce]);
 
+  return <PercentIndicator value={p} size={size} />;
+}
+
+/** The beUI Percent face, driven by a measured percentage. */
+export function PercentIndicator({ value, size = 32 }: { value: number; size?: number }) {
   return (
     <span
       className="flex flex-col items-center"
@@ -527,7 +532,7 @@ function Percent({ size, speed, reduce }: PartProps) {
         className="font-mono font-medium tabular-nums"
         style={{ fontSize: size * 0.42, lineHeight: 1 }}
       >
-        {p}%
+        {value}%
       </span>
       <span
         className="w-full overflow-hidden rounded-full bg-current/15"
@@ -535,7 +540,7 @@ function Percent({ size, speed, reduce }: PartProps) {
       >
         <span
           className="block h-full rounded-full bg-current"
-          style={{ width: `${p}%` }}
+          style={{ width: `${value}%` }}
         />
       </span>
     </span>

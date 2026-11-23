@@ -1,4 +1,5 @@
 import { cliResources, changeCliResource } from "./cli-resources.ts";
+import { readCodexQuota } from "./codex-quota.ts";
 import { DeskStore } from "./desk-store.ts";
 import { managedRun, readRun, controlRun, submitResponse } from "./managed-run.ts";
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
@@ -530,6 +531,10 @@ const server = createServer(async (req, res) => {
           ? session
           : sessionPage(session, url.searchParams.get("before")),
       );
+    }
+    if (path === "/api/codex/quota") {
+      if (req.method !== "GET") return send(405, { error: "请求方式不支持" });
+      return send(200, { windows: await readCodexQuota() });
     }
     if (path === "/api/model-capabilities") {
       if (req.method !== "GET") return send(405, { error: "请求方式不支持" });

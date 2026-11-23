@@ -26,6 +26,12 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
   if (id == null) continue;
   let result = {};
+  if (method === "account/rateLimits/read") {
+    result = { rateLimitsByLimitId: { codex: {
+      primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1893456000 },
+      secondary: { usedPercent: 39, windowDurationMins: 10080, resetsAt: 1893888000 },
+    } } };
+  }
   if(method === "skills/list")result={data:[{cwd:params.cwds[0],skills:[{name:"test-skill",description:"CLI skill",path:join(home,"skills/test-skill/SKILL.md"),enabled:resources().enabled,scope:"user"}]}]};
   if(method === "skills/config/write"){const value=resources();value.enabled=params.enabled;saveResources(value);}
   if(method === "config/value/write"){const value=resources();const name=params.keyPath.split(".")[1];value.servers[name].enabled=params.value;saveResources(value);}
