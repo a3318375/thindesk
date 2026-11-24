@@ -155,6 +155,7 @@ test("创建目录和会话，中文输入，刷新恢复，另一标签页收�
 test("移动侧栏、主题、弹窗焦点和任务表单", async () => {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
+    hasTouch: true,
     locale: "zh-CN",
   });
   try {
@@ -164,6 +165,11 @@ test("移动侧栏、主题、弹窗焦点和任务表单", async () => {
       .getByRole("button", { name: "打开侧边栏", exact: true })
       .last()
       .click();
+    for (const name of ["项目", "最近"]) {
+      const heading = p.getByRole("button", { name, exact: true });
+      await heading.tap();
+      assert.equal(await heading.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+    }
     await p.getByRole("button", { name: "设置", exact: true }).click();
     await p.getByRole("button", { name: "深色", exact: true }).click();
     assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
@@ -1226,6 +1232,8 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     const activity = page.locator('[data-slot="run-activity"]');
     const summary = activity.locator(':scope > div > button[aria-controls]');
     await activity.locator(':scope > [aria-busy="true"]').waitFor();
+    const preview = page.locator('[data-slot="live-commentary"]');
+    await preview.getByText("我会先检查项目，再运行构建。", { exact: true }).waitFor();
     assert.equal(await summary.getAttribute("aria-expanded"), "false");
     assert.equal(await activity.locator(".beui-text-shimmer").evaluate(element => [getComputedStyle(element).animationName, getComputedStyle(element, "::before").animationName].some(name => name !== "none")), true);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1235,6 +1243,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     await page.getByRole("region", { name: "本轮原生文件变更" }).waitFor();
     assert.equal(await page.locator('[data-slot="code-diff"]').count(), 0);
     await page.locator(".assistantMessage .markdown").filter({ hasText: /测试回复/ }).waitFor();
+    assert.equal(await preview.count(), 0);
     const sid = new URL(page.url()).hash.slice(1);
     const response = await ctx.request.get(url + "/api/desk?view=workspace&session=" + sid);
     const message = (await response.json()).sessions.find(session => session.id === sid).messages.at(-1);

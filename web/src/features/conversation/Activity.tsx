@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PencilLine } from "lucide-react";
 import { DiffDrawer } from "./DiffDrawer";
 import { ToolResult } from "@thindesk/ui";
-import { AgentActivity, ThinkingShimmer, TodoList } from "@thindesk/ui";
+import { AgentActivity, MessageBubble, MessageBubbleContent, ThinkingShimmer, TodoList } from "@thindesk/ui";
 import { Button } from "../../components/ui";
 import { ToolOutput } from "./ToolOutput";
 import { MessageMarkdown } from "./MessageMarkdown";
@@ -127,6 +127,7 @@ export function Activity({
   children,
   attention,
   hidden = false,
+  showLiveCommentary,
 }: {
   message: Message;
   running: boolean;
@@ -135,6 +136,7 @@ export function Activity({
   children?: ReactNode;
   attention?: ReactNode;
   hidden?: boolean;
+  showLiveCommentary: boolean;
 }) {
   const [open, setOpen] = useState(expanded);
   const [now, setNow] = useState(Date.now);
@@ -202,6 +204,9 @@ export function Activity({
             ? "已停止"
             : "已完成";
   const steps = entries.filter((entry) => entry.kind !== "commentary").length;
+  const commentary = running && showLiveCommentary && (hidden || !open)
+    ? entries.findLast(entry => entry.kind === "commentary" && entry.text?.trim())?.text
+    : undefined;
   const fileCount = new Set(
     entries.flatMap((entry) => entry.files?.map((f) => f.path) || []),
   ).size;
@@ -246,6 +251,13 @@ export function Activity({
         )}
       </div>
       {attention}
+      {commentary && (
+        <MessageBubble variant="ghost" className="w-full" data-slot="live-commentary">
+          <MessageBubbleContent>
+            <MessageMarkdown>{commentary}</MessageMarkdown>
+          </MessageBubbleContent>
+        </MessageBubble>
+      )}
       {children}
     </>
   );

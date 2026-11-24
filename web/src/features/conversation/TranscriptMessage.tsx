@@ -198,6 +198,7 @@ export function TranscriptMessage({
               duration={duration}
               expanded={expanded || trajectory}
               hidden={!steps && !trajectory}
+              showLiveCommentary={!trajectory && !hideReply && !body.trim()}
               attention={
                 <>
                   <SubagentTasks message={m} running={running} />
