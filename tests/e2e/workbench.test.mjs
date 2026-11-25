@@ -5,7 +5,7 @@ import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -659,12 +659,12 @@ test("回复中的图片沿用 beUI 加载、就绪和失败状态，链接图�
   let resolveImage;
   const decode = new Promise(resolve => { resolveImage = resolve; });
   try {
-    await page.route("**/sample-image.png", async route => {
+    await page.route(url => url.pathname === "/api/project-image" && url.searchParams.get("path") === "./sample-image.png", async route => {
       await decode;
       await route.fulfill({ contentType: "image/png", body: Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+gAAAABJRU5ErkJggg==", "base64") });
     });
-    await page.route("**/missing-image.png", route => route.fulfill({ status: 404, body: "" }));
+    await page.route(url => url.pathname === "/api/project-image" && url.searchParams.get("path") === "./missing-image.png", route => route.fulfill({ status: 404, body: "" }));
     await page.goto(url + "/#" + id, {waitUntil: "domcontentloaded"});
     const image = page.locator('.assistantMessage a[href="https://example.org/"] [data-slot=image-generation]');
     await image.locator("img").waitFor({state:"attached"});
@@ -675,6 +675,47 @@ test("回复中的图片沿用 beUI 加载、就绪和失败状态，链接图�
     await page.locator('.assistantMessage [data-slot=image-generation][data-state=error]').waitFor();
     assert.equal(await page.locator('p [data-slot=image-generation]').count(), 0);
   } finally { resolveImage(); await page.close(); }
+});
+
+test("历史回复表格里的项目图片显示缩略图，可放大和打开原图", async () => {
+  const project = await mkdtemp(join(root, "image-project-"));
+  const filename = "设计 稿.png";
+  const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+  const absolute = join(project, filename);
+  await writeFile(absolute, bytes);
+  await writeFile(join(project, "fake.png"), "not an image");
+  await writeFile(join(root, "outside.png"), bytes);
+  await symlink(join(root, "outside.png"), join(project, "link.png"));
+  const fixture = structuredClone(review);
+  const session = fixture.sessions[0];
+  session.workspace = project;
+  session.running = false;
+  session.messages[1].text = `| 设计稿 | 用途 |\n| --- | --- |\n| [看原图](${encodeURI(absolute)}) | 对照 |\n\n![内嵌图](${encodeURI(filename)})`;
+  const db = new DatabaseSync(join(root, "workspace.sqlite"));
+  try { db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify(fixture)); }
+  finally { db.close(); }
+  const page = await browser.newPage();
+  try {
+    await page.goto(url + "/#review");
+    const cell = page.getByRole("cell").filter({ hasText: "看原图" });
+    const thumb = cell.getByRole("button", { name: "预览 " + filename });
+    await thumb.locator("img").evaluate(img => img.decode());
+    await page.getByRole("img", { name: "内嵌图", exact: true }).evaluate(img => img.decode());
+    await thumb.click();
+    await page.getByRole("dialog").getByRole("button", { name: "放大" }).click();
+    await page.keyboard.press("Escape");
+    const link = cell.getByRole("link", { name: "看原图" });
+    const popup = page.waitForEvent("popup");
+    await link.click();
+    const original = await popup;
+    await original.locator("img").evaluate(img => img.decode());
+    assert.deepEqual(await (await page.request.get(original.url())).body(), bytes);
+    for (const path of ["../outside.png", "link.png", "fake.png", "missing.png"]) {
+      const result = await page.request.get(url + "/api/project-image?" + new URLSearchParams({ session: session.id, path }));
+      assert.equal(result.status(), 404);
+    }
+    await original.close();
+  } finally { await page.close(); }
 });
 
 test("粘贴截图后可只发图片，Codex 收到图片且刷新后附件保留", async () => {

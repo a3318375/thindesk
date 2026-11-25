@@ -1,6 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ImageGeneration } from "@thindesk/ui";
 import type { Components } from "react-markdown";
+import type { ElementContent } from "hast";
+import { AttachmentViewer } from "./AttachmentViewer";
+import { FileLink } from "../panels/DocumentPreview";
+
+export const ProjectImageSession = createContext("");
+const InsideLink = createContext(false);
+
+function imagePath(url: string) {
+  if (!url || /^(?:[a-z][\w+.-]*:|\/\/|\/(?:assets|api)\/|#)/i.test(url)) return;
+  try {
+    const path = decodeURIComponent(url.split(/[?#]/, 1)[0]);
+    if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return path;
+  } catch { /* Incomplete Markdown link during streaming. */ }
+}
+
+function useProjectImage(url: string) {
+  const session = useContext(ProjectImageSession);
+  const path = imagePath(url);
+  if (!session || !path) return;
+  const src = "/api/project-image?" + new URLSearchParams({ session, path });
+  return { id: src, src, alt: path.split("/").pop()! };
+}
+
+function containsImage(child: ElementContent): boolean {
+  return child.type === "element" && (child.tagName === "img" || child.children.some(containsImage));
+}
 
 type ImageProps = { src: string; alt: string; size?: "compact" | "fluid" };
 
@@ -69,19 +95,40 @@ export function ChatImage(props: ImageProps) {
 // An image card contains block elements. Keep Markdown paragraphs valid when an
 // image is wrapped inside a Markdown link or inline formatting.
 export const imageComponents = {
-  img: ({ src, alt }) =>
-    typeof src === "string" && src ? (
-      <ChatImage src={src} alt={alt ?? ""} />
-    ) : null,
+  a: function ChatLink({ href, children, node, ...props }) {
+    const image = useProjectImage(href ?? "");
+    if (image) {
+      if (node?.children.some(containsImage)) return (
+        <InsideLink.Provider value={true}>
+          <a {...props} href={image.src} target="_blank" rel="noopener noreferrer">{children}</a>
+        </InsideLink.Provider>
+      );
+      return (
+        <div className="projectImage">
+          <AttachmentViewer images={[image]} />
+          <a {...props} href={image.src} target="_blank" rel="noopener noreferrer">{children}</a>
+        </div>
+      );
+    }
+    return <InsideLink.Provider value={true}><FileLink {...props} href={href}>{children}</FileLink></InsideLink.Provider>;
+  },
+  img: function MarkdownImage({ src, alt }) {
+    const image = useProjectImage(typeof src === "string" ? src : "");
+    const insideLink = useContext(InsideLink);
+    if (typeof src !== "string" || !src) return null;
+    const card = <ChatImage src={image?.src ?? src} alt={alt ?? ""} />;
+    return image && !insideLink
+      ? <a href={image.src} target="_blank" rel="noopener noreferrer">{card}</a>
+      : card;
+  },
   p: ({ node, children }) => {
-    type Child = NonNullable<typeof node>["children"][number];
-    const containsImage = (child: Child): boolean =>
+    const containsPreview = (child: ElementContent): boolean =>
       child.type === "element" &&
-      (child.tagName === "img" || child.children.some(containsImage));
-    return node?.children.some(containsImage) ? (
+      (child.tagName === "img" || (child.tagName === "a" && !!imagePath(String(child.properties.href ?? ""))) || child.children.some(containsPreview));
+    return node?.children.some(containsPreview) ? (
       <div>{children}</div>
     ) : (
       <p>{children}</p>
     );
   },
-} satisfies Pick<Components, "img" | "p">;
+} satisfies Pick<Components, "a" | "img" | "p">;

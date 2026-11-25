@@ -1,5 +1,4 @@
 import { imageComponents } from "../../../features/conversation/ChatImage";
-import { FileLink } from "../../../features/panels/DocumentPreview";
 ("use client");
 
 import {
@@ -129,8 +128,6 @@ const memoizedComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
-  a: FileLink,
-  img: imageComponents.img,
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(
@@ -196,4 +193,4 @@ const memoizedComponents = memoizeMarkdownComponents({
   },
 });
 // The paragraph renderer needs the original Markdown node to identify image cards.
-const defaultComponents = { ...memoizedComponents, p: imageComponents.p };
+const defaultComponents = { ...memoizedComponents, ...imageComponents };

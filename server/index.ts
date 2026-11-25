@@ -1,5 +1,6 @@
 import { cliResources, changeCliResource } from "./cli-resources.ts";
 import { readCodexQuota } from "./codex-quota.ts";
+import { serveProjectImage } from "./project-image.ts";
 import { DeskStore } from "./desk-store.ts";
 import { managedRun, readRun, controlRun, submitResponse } from "./managed-run.ts";
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
@@ -456,6 +457,19 @@ const server = createServer(async (req, res) => {
     const selectedSession = url.searchParams.get("session");
     const project = (desk: Desk) =>
       compactView ? workspaceView(desk, selectedSession) : desk;
+    if (path === "/api/project-image") {
+      if (req.method !== "GET" && req.method !== "HEAD") return send(405, { error: "请求方式不支持" });
+      const session = getDesk().sessions.find(item => item.id === selectedSession);
+      const filename = url.searchParams.get("path");
+      if (session && filename) {
+        try {
+          if (await serveProjectImage(res, session.workspace, filename, req.method === "HEAD")) return;
+        } catch {
+          if (res.headersSent || res.destroyed) return;
+        }
+      }
+      return send(404, { error: "无法读取项目中的图片" });
+    }
     if (path === "/api/local-file") {
       if (req.method !== "GET") return send(405, { error: "请求方式不支持" });
       const requested = url.searchParams.get("path");

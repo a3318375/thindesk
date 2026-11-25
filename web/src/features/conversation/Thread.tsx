@@ -17,6 +17,7 @@ import { useText } from "../../app/locale/text";
 import { sum, tokensOf } from "../usage";
 import { Icon } from "../../components/Icon";
 import { TranscriptMessage } from "./TranscriptMessage";
+import { ProjectImageSession } from "./ChatImage";
 
 type Props = {
   scrollerControls: React.RefObject<MessageScrollerControls | null>;
@@ -126,7 +127,7 @@ export function Thread({
     focusIndex < 0 ? undefined : focusIndex + 1,
   );
   return (
-    <>
+    <ProjectImageSession.Provider value={session.id}>
       <ChatAppHeader
         toggleLabel={toggleLabel}
         title={session.title}
@@ -304,6 +305,6 @@ export function Thread({
           </div>
         )}
       </MessageScroller>
-    </>
+    </ProjectImageSession.Provider>
   );
 }

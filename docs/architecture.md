@@ -78,6 +78,7 @@ SQLite：`~/.local/share/thindesk/workspace.sqlite`。`desks` 的 `personal` 行
 | `GET /api/sessions/<id>?view=full` | 完整会话，导出等显式操作使用 |
 | `GET /api/sessions/<id>/messages/<message-id>` | 指定消息的日志和 diff 正文 |
 | `GET /api/files/<id>` | 上传附件 |
+| `GET /api/project-image?session=...&path=...` | 按会话项目目录解析图片路径，校验真实位置及文件格式后传输原图 |
 | `GET /api/local-file?path=...&base=...` | 只读文本预览；可选 base 是当前文档完整路径，用于相对链接解析；支持路径行号后缀，不做源文件编辑 |
 | `GET /api/models`、`/api/agents` | 运行器目录和安装信息 |
 | `GET /api/codex/quota` | 读取 Codex 账户额度窗口，返回剩余百分比、周期和重置时间。同一分钟内复用一次原生查询。 |

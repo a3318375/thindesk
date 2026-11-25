@@ -1,5 +1,7 @@
 .messages { font-size: var(--message-size); overflow-x: hidden; }
 .transcriptMessage { min-width: 0; overflow-wrap: anywhere; }
+.projectImage { width: min(100%, 28rem); }
+.aui-md-table .projectImage { width: clamp(6rem, 18vw, 12rem); }
 .transcriptMessage [data-slot="message-content"] > :where(.messageActivity, .markdown, .agentRequest, .turnChanges) { width: 100%; }
 .messageActions {
   display: flex;
