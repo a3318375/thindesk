@@ -48,3 +48,6 @@
 }
 
 :is([data-slot="beui-popover"], [data-slot="sidebar-content"], [data-composer], .threadHead) { font-size: 1rem; line-height: 1.5; }
+.messages, [data-composer] {
+  font-family: "Geist Variable", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+}

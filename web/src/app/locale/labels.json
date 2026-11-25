@@ -63,14 +63,14 @@
     "Только чтение",
     "Somente leitura"
   ],
-  "仅影响会话内容的字号": [
-    "Only affects conversation content",
-    "会話コンテンツにのみ適用",
-    "Sólo afecta al contenido de la conversación.",
-    "Affecte uniquement le contenu de la conversation",
-    "Betrifft nur Konversationsinhalte",
-    "Влияет только на содержание разговора",
-    "Afeta apenas o conteúdo da conversa"
+  "用于消息正文和输入框": [
+    "Applies to messages and the composer",
+    "メッセージ本文と入力欄に適用",
+    "Se aplica a los mensajes y al cuadro de texto",
+    "S’applique aux messages et à la zone de saisie",
+    "Gilt für Nachrichten und das Eingabefeld",
+    "Для сообщений и поля ввода",
+    "Aplica-se às mensagens e ao campo de texto"
   ],
   "仅显示已归档": [
     "Archived only",

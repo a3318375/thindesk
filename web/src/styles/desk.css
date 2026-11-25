@@ -983,7 +983,10 @@ kbd {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+}
+.messages :is(.markdown, .bubble) {
   font-size: var(--message-size);
+  line-height: max(24px, 1.5em);
 }
 
 .recentCopy {

@@ -127,7 +127,7 @@ export function ModelPicker({
           size="sm"
           ref={triggerRef}
           variant="ghost"
-          className="modelTrigger h-8 min-w-0 max-w-52 gap-1.5 rounded-xl px-2 text-xs font-normal"
+          className="modelTrigger h-8 min-w-0 max-w-52 gap-1.5 rounded-xl px-2 text-[13px] font-normal"
           aria-label={"选择运行器和模型，当前：" + label}
           title={label}
           disabled={!selectionReady}

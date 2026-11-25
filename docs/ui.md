@@ -15,7 +15,9 @@
 
 完整的[上游 Chat App 示例](../packages/ui/examples/chat-app-usage.tsx)和它用到的组件随仓库保存。运行 `npm run dev:beui` 可独立打开示例，点击授权和分步问答，观察各阶段。正式聊天页从 `web/src/app/main.tsx` 进入，只接工作台数据。
 
-正文和控件沿用上游的 Geist，工具名、行内代码和命令沿用 Geist Mono。字体文件随工作台提供，挂到页面根部的菜单和对话框共用同一套字体。中文按浏览器和系统可用字体回退。聊天正文与输入框默认使用 14px 字号和 24px 行高，用户设置的正文字号继续生效。
+正文和控件沿用上游的 Geist，工具名、行内代码和命令沿用 Geist Mono。聊天正文和输入框优先使用本机安装的 Noto Sans SC 显示中文，缺少该字体时使用系统字体。[Windows 字体下载（TTF）](https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf)
+
+聊天正文与输入框默认使用 16px 字号和 24px 行高，「设置 → 字号大小」同时调整这两处。输入框底部的权限、思考强度和模型按钮文字为 13px。
 
 ## 产品功能怎样接入
 
@@ -34,7 +36,7 @@
 | PromptInput | 将草稿、文件、语音、停止、追加提问以及权限和模型操作接入正式输入框。中文输入法确认候选词时继续编辑。 |
 | AgentActivity、TodoList | 运行时，折叠过程后仍能在回答位置读到最新一条进度说明。正式回答开始显示后，过程说明可在执行记录中回看。Codex 使用 commentary 阶段，Pi 使用伴随工具调用的助手正文。收到计划才显示任务清单，工具详情按需读取。 |
 | ToolResult、CodeBlock、FileDiff | 可展开工具记录、代码块与文件差异使用 beUI 的展示组件，复制操作兼容内网 HTTP。终端保留退出码和截断状态。 |
-| StreamingResponse | 流式正文默认 14px，设置中已选的字号继续生效。复制与反馈沿用官方回复组件，同一行接入 ThinDesk 的上下文、分支和用量。 |
+| StreamingResponse | 流式正文沿用聊天字号。复制与反馈沿用官方回复组件，同一行接入 ThinDesk 的上下文、分支和用量。 |
 | ToolApproval、ApprovalCard | 授权按官方示例传入操作标题、工具名、原因和参数。命令使用 ToolApprovalCode，详情默认展开，已处理的记录可再次查看。按钮对应运行器支持的授权范围。分步问题从请求字段生成选项、自由回答和步骤。允许返回修改，密文输入使用密码控件。选择、分步切换和回答回执均由 ApprovalCard 展示。提交期间锁定操作，服务端确认后更新状态。 |
 | Image Viewer | 草稿与已发送的上传图片使用 [beUI Image Viewer](https://beui.dev/components/motion/image-viewer)。同一条消息共用一个图库，点缩略图展开，查看时可切图、缩放和下载当前原图。 |
 | ImageGeneration | 回复正文中的图片沿用官方加载组件，状态和分辨率来自浏览器实际读取的图片。 |

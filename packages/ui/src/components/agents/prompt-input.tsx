@@ -135,7 +135,7 @@ export function PromptInput({
     const measurement = measurementRef.current;
     if (!textarea || !measurement || textarea.value !== currentValue) return;
 
-    const lineHeight = 24;
+    const lineHeight = parseFloat(getComputedStyle(measurement).lineHeight);
     const nextHeight = Math.min(
       Math.max(measurement.scrollHeight, minRows * lineHeight),
       maxRows * lineHeight,
@@ -153,6 +153,7 @@ export function PromptInput({
     if (!textarea || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(resizeTextarea);
     observer.observe(textarea);
+    if (measurementRef.current) observer.observe(measurementRef.current);
     return () => observer.disconnect();
   }, [resizeTextarea]);
 
@@ -204,6 +205,7 @@ export function PromptInput({
       {aboveInput}
       <div
         ref={measurementRef}
+        data-slot="prompt-input-measure"
         aria-hidden="true"
         className="pointer-events-none invisible absolute inset-x-2 top-0 whitespace-pre-wrap px-2 text-sm leading-6 [overflow-wrap:break-word]"
       >

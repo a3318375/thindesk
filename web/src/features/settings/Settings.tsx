@@ -9,6 +9,7 @@ import { Icon } from "../../components/Icon";
 import { Messaging } from "../panels/Messaging";
 import { Lab } from "../panels/Lab";
 export type Preferences = Record<string, string>;
+export const defaultChatFontSize = 16;
 const sections = [
   "通用设置",
   "自动化任务",
@@ -32,7 +33,7 @@ const rows = [
     "Português",
   ],
   ["外观", "", "浅色", "深色", "跟随系统"],
-  ["字号大小", "仅影响会话内容的字号", "14"],
+  ["字号大小", "用于消息正文和输入框", String(defaultChatFontSize)],
   [
     "工作步骤展示",
     "选择希望看到多少工具调用细节",
@@ -168,7 +169,8 @@ export function Settings({
                         type="number"
                         min="10"
                         max="28"
-                        value={values[key] || 14}
+                        aria-label={tr(key)}
+                        value={values[key] || opts[0]}
                         onChange={(e) => update(key, e.target.value)}
                       />{" "}
                       px

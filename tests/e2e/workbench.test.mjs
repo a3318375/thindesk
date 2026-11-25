@@ -776,12 +776,17 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
     await page.locator(".commandRecord pre").waitFor();
     const input = page.getByRole("textbox", { name: "消息" });
     const typography = await input.evaluate(el => ({
-      font: getComputedStyle(el).fontFamily.split(",")[0],
+      fonts: getComputedStyle(el).fontFamily.split(",").slice(0, 2).map(font => font.trim()),
       size: getComputedStyle(el).fontSize,
       line: getComputedStyle(el).lineHeight,
       code: getComputedStyle(document.querySelector(".markdown pre")).fontFamily.split(",")[0],
     }));
-    assert.deepEqual(typography, {font: '"Geist Variable"', size: "14px", line: "24px", code: '"Geist Mono Variable"'});
+    assert.deepEqual(typography, {fonts: ['"Geist Variable"', '"Noto Sans SC"'], size: "16px", line: "24px", code: '"Geist Mono Variable"'});
+    const chatText = page.locator(".userMessage .bubble, .assistantMessage [data-slot=message-bubble-content] .markdown, [data-slot=prompt-input-measure], [data-composer] textarea");
+    assert.deepEqual(await chatText.evaluateAll(items => [...new Set(items.map(el => getComputedStyle(el).fontSize))]), ["16px"]);
+    for (const name of [/^访问模式，当前/, "配置思考强度", /^选择运行器和模型/]) {
+      assert.equal(await page.getByRole("button", { name }).evaluate(el => getComputedStyle(el).fontSize), "13px");
+    }
     for (const width of [1382, 390]) {
       await page.setViewportSize({ width, height: 790 });
       const dimensions = await page.evaluate(() => {
@@ -809,6 +814,13 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
       assert.ok(longSize.height > shortHeight);
       assert.ok(longSize.content > longSize.height);
     }
+    await page.setViewportSize({width: 1382, height: 790});
+    await page.getByRole("button", {name: "设置", exact: true}).click();
+    await page.getByRole("spinbutton", {name: "字号大小"}).fill("20");
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await chatText.evaluateAll(items => [...new Set(items.map(el => getComputedStyle(el).fontSize))]), ["20px"]);
+    await input.fill("一行文字");
+    await page.waitForFunction(() => document.querySelector("[data-composer] textarea").clientHeight === 30);
   } finally { await ctx.close(); }
 });
 

@@ -54,7 +54,7 @@ export function EffortPicker({ spent }: { spent?: number }) {
         <MotionButton
           size="sm"
           variant="ghost"
-          className="h-8 shrink-0 gap-1 rounded-xl px-2 text-xs font-normal max-md:px-1"
+          className="h-8 shrink-0 gap-1 rounded-xl px-2 text-[13px] font-normal max-md:px-1"
           disabled={!selectionReady}
           aria-label="配置思考强度"
           title={selected ? `思考强度 · ${selected}` : label}

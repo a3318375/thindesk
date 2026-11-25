@@ -38,7 +38,7 @@ import { Menu, type Popover, type MenuItem } from "../components/Overlay";
 import { Sidebar } from "../features/workspace/Sidebar";
 import { Picker } from "../features/workspace/Picker";
 import { Composer } from "../features/composer/Composer";
-import { Settings, type Preferences } from "../features/settings/Settings";
+import { Settings, defaultChatFontSize, type Preferences } from "../features/settings/Settings";
 import { Jobs } from "../features/panels/Jobs";
 import { ThreadUsage } from "../features/conversation/ThreadUsage";
 import { CodexQuota } from "../features/conversation/CodexQuota";
@@ -431,7 +431,7 @@ function App() {
           style={
             {
               "--sidebar": width + "px",
-              "--message-size": (prefs["字号大小"] || 14) + "px",
+              "--message-size": (prefs["字号大小"] || defaultChatFontSize) + "px",
             } as CSSProperties
           }
         >
