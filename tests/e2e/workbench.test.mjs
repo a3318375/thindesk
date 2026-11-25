@@ -677,12 +677,13 @@ test("回复中的图片沿用 beUI 加载、就绪和失败状态，链接图�
   } finally { resolveImage(); await page.close(); }
 });
 
-test("历史回复表格里的项目图片显示缩略图，可放大和打开原图", async () => {
+test("历史设计稿表格按行显示 beUI 图片卡、原图和说明，普通表格保留", async () => {
   const project = await mkdtemp(join(root, "image-project-"));
   const filename = "设计 稿.png";
   const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
   const absolute = join(project, filename);
   await writeFile(absolute, bytes);
+  await writeFile(join(project, "second.png"), bytes);
   await writeFile(join(project, "fake.png"), "not an image");
   await writeFile(join(root, "outside.png"), bytes);
   await symlink(join(root, "outside.png"), join(project, "link.png"));
@@ -690,21 +691,26 @@ test("历史回复表格里的项目图片显示缩略图，可放大和打开�
   const session = fixture.sessions[0];
   session.workspace = project;
   session.running = false;
-  session.messages[1].text = `| 设计稿 | 用途 |\n| --- | --- |\n| [看原图](${encodeURI(absolute)}) | 对照 |\n\n![内嵌图](${encodeURI(filename)})`;
+  session.messages[1].text = `| 设计稿 | 用途 |\n| --- | --- |\n| [看原图](${encodeURI(absolute)}) | 对照 |\n| [第二稿](second.png) | **布局** |\n\n| 名称 | 数量 |\n| --- | --- |\n| 方案 | 2 |\n\n![内嵌图](${encodeURI(filename)})`;
   const db = new DatabaseSync(join(root, "workspace.sqlite"));
   try { db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify(fixture)); }
   finally { db.close(); }
   const page = await browser.newPage();
   try {
     await page.goto(url + "/#review");
-    const cell = page.getByRole("cell").filter({ hasText: "看原图" });
-    const thumb = cell.getByRole("button", { name: "预览 " + filename });
-    await thumb.locator("img").evaluate(img => img.decode());
+    const card = page.locator(".projectImage").filter({ hasText: "看原图" });
+    await card.locator('[data-slot=image-generation][data-state=complete]').waitFor();
+    assert.equal(await page.getByRole("table").count(), 1);
+    assert.equal(await page.getByRole("table").locator(".projectImage").count(), 0);
+    await page.getByRole("cell", { name: "方案" }).waitFor();
+    assert.match(await card.evaluate(el => el.parentElement.nextElementSibling.textContent), /用途.*对照/);
+    await page.locator(".projectImage").filter({ hasText: "第二稿" }).scrollIntoViewIfNeeded();
+    await page.locator(".assistantMessage strong").filter({ hasText: /^布局$/ }).waitFor();
     await page.getByRole("img", { name: "内嵌图", exact: true }).evaluate(img => img.decode());
-    await thumb.click();
+    await card.getByRole("button", { name: "预览 " + filename }).click();
     await page.getByRole("dialog").getByRole("button", { name: "放大" }).click();
     await page.keyboard.press("Escape");
-    const link = cell.getByRole("link", { name: "看原图" });
+    const link = card.getByRole("link", { name: "看原图" });
     const popup = page.waitForEvent("popup");
     await link.click();
     const original = await popup;

@@ -45,6 +45,25 @@ function ViewerHeader() {
   );
 }
 
+export function ProjectImageViewer({ src, alt, dimensions, children }: {
+  src: string; alt: string; dimensions?: { width: number; height: number }; children: ReactNode;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  return (
+    <ImageViewer images={dimensions ? [{ id: src, src, alt, ...dimensions }] : []}
+      label={alt} labels={labels} value={selected} onValueChange={setSelected}>
+      <div className="relative">
+        {children}
+        {dimensions && (
+          <button type="button" className="projectImageZoom" aria-label={"预览 " + alt}
+            aria-haspopup="dialog" onClick={() => setSelected(src)} />
+        )}
+      </div>
+      <ImageViewerContent header={<ViewerHeader />} />
+    </ImageViewer>
+  );
+}
+
 export function AttachmentViewer({
   images,
   children,

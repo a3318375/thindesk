@@ -2,23 +2,16 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ImageGeneration } from "@thindesk/ui";
 import type { Components } from "react-markdown";
 import type { ElementContent } from "hast";
-import { AttachmentViewer } from "./AttachmentViewer";
+import { ProjectImageViewer } from "./AttachmentViewer";
+import { projectImagePath } from "./projectImageTables";
 import { FileLink } from "../panels/DocumentPreview";
 
 export const ProjectImageSession = createContext("");
 const InsideLink = createContext(false);
 
-function imagePath(url: string) {
-  if (!url || /^(?:[a-z][\w+.-]*:|\/\/|\/(?:assets|api)\/|#)/i.test(url)) return;
-  try {
-    const path = decodeURIComponent(url.split(/[?#]/, 1)[0]);
-    if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return path;
-  } catch { /* Incomplete Markdown link during streaming. */ }
-}
-
 function useProjectImage(url: string) {
   const session = useContext(ProjectImageSession);
-  const path = imagePath(url);
+  const path = projectImagePath(url);
   if (!session || !path) return;
   const src = "/api/project-image?" + new URLSearchParams({ session, path });
   return { id: src, src, alt: path.split("/").pop()! };
@@ -28,19 +21,19 @@ function containsImage(child: ElementContent): boolean {
   return child.type === "element" && (child.tagName === "img" || child.children.some(containsImage));
 }
 
-type ImageProps = { src: string; alt: string; size?: "compact" | "fluid" };
+type ImageProps = { src: string; alt: string; size?: "compact" | "fluid"; zoomable?: boolean };
 
-function LoadedImage({ src, alt, size }: ImageProps) {
+function LoadedImage({ src, alt, size, zoomable }: ImageProps) {
   const [dimensions, setDimensions] = useState<{
     width: number;
     height: number;
   }>();
   const [failed, setFailed] = useState(false);
-  return (
+  const card = (
     <ImageGeneration
       size={size}
       status={failed ? "error" : dimensions ? "complete" : "generating"}
-      prompt={alt || undefined}
+      prompt={zoomable ? undefined : alt || undefined}
       aspectRatio={
         dimensions ? dimensions.width / dimensions.height : undefined
       }
@@ -67,6 +60,9 @@ function LoadedImage({ src, alt, size }: ImageProps) {
       />
     </ImageGeneration>
   );
+  return zoomable ? (
+    <ProjectImageViewer src={src} alt={alt} dimensions={dimensions}>{card}</ProjectImageViewer>
+  ) : card;
 }
 
 export function ChatImage(props: ImageProps) {
@@ -105,7 +101,7 @@ export const imageComponents = {
       );
       return (
         <div className="projectImage">
-          <AttachmentViewer images={[image]} />
+          <ChatImage src={image.src} alt={image.alt} size="fluid" zoomable />
           <a {...props} href={image.src} target="_blank" rel="noopener noreferrer">{children}</a>
         </div>
       );
@@ -124,7 +120,7 @@ export const imageComponents = {
   p: ({ node, children }) => {
     const containsPreview = (child: ElementContent): boolean =>
       child.type === "element" &&
-      (child.tagName === "img" || (child.tagName === "a" && !!imagePath(String(child.properties.href ?? ""))) || child.children.some(containsPreview));
+      (child.tagName === "img" || (child.tagName === "a" && !!projectImagePath(String(child.properties.href ?? ""))) || child.children.some(containsPreview));
     return node?.children.some(containsPreview) ? (
       <div>{children}</div>
     ) : (
