@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThinDesk 执行过程动效小样</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --canvas: #fbfbfb;
+    --text: #20211f;
+    --muted: #646761;
+    --edge: #e4e5e1;
+    --surface: #f2f3f1;
+    --pencil: #e5b658;
+    font: 16px/1.5 Geist, "Noto Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+    background: var(--canvas);
+    color: var(--text);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --canvas: #171816; --text: #eeefed; --muted: #a6a8a2; --edge: #3a3c37; --surface: #242622; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 41rem; margin: 0 auto; padding: 22px 18px 12px; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent; }
+  button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .message { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 12px; }
+  .avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--muted); }
+  .outline { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  header { line-height: 18px; font-size: 12px; color: var(--muted); }
+  time { margin-inline-start: 5px; }
+  #process { position: relative; display: block; height: 69px; width: 100%; padding: 0; margin: 4px 0 8px; text-align: start; border-radius: 4px; }
+  #working, #summary { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; }
+  #desk { flex: none; width: 121px; height: 66px; }
+  .working-copy { display: grid; gap: 3px; }
+  #step-title { font-size: 14px; font-weight: 550; }
+  .meta, #summary { font-size: 12px; color: var(--muted); }
+  .meta { display: flex; align-items: center; column-gap: 8px; white-space: nowrap; }
+  .details-label { display: inline-flex; align-items: center; gap: 3px; }
+  .dot { opacity: .6; }
+  .chevron { width: 12px; height: 12px; flex: none; }
+  [aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  #summary { gap: 6px; opacity: 0; }
+  #summary .check { width: 15px; height: 15px; flex: none; }
+  .copy { position: relative; }
+  .copy p { margin: 0; line-height: 1.55; font-size: 16px; }
+  #answer { position: absolute; inset: 0; opacity: 0; }
+  #log { border-inline-start: 1px solid var(--edge); padding: 0 0 0 12px; margin: 6px 0 14px; font-size: 12px; color: var(--muted); }
+  #log code { font: 12px/1.8 ui-monospace, monospace; overflow-wrap: anywhere; }
+  footer { margin: 1.8rem 0 0 40px; }
+  footer button { padding: 3px 8px; border: 1px solid var(--edge); border-radius: 6px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 370px) {
+    main { padding-inline: 12px; }
+    .message { gap: 8px; }
+    #desk { width: 91px; }
+    #working { gap: 8px; }
+    .meta { column-gap: 5px; }
+  }
+</style>
+<main>
+  <article class="message" aria-label="助手的示例回复">
+    <div class="avatar" aria-hidden="true">
+      <svg class="outline" width="15" height="15" viewBox="0 0 24 24"><path d="M12 8V5H9M4 12H2m20 0h-2"/><rect x="4.5" y="8" width="15" height="12" rx="3"/><path d="M9 13v2m6-2v2"/></svg>
+    </div>
+    <div>
+      <header>助手 <time>17:31</time></header>
+      <button id="process" type="button" aria-expanded="false" aria-controls="log">
+        <span id="working">
+          <svg id="desk" viewBox="0 0 150 82" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+            <defs>
+              <path id="sheet" d="M-18 1.4 -3.4 -5.9 15.4 -2.5 18.5 -.1 4.6 6.3Z"/>
+              <g id="paper"><use href="#sheet" fill="#fffefa" stroke="#716f66" stroke-width="1.45"/><path d="m15.4-2.5-2.7 1.4 5.8 1" fill="none" stroke="#a9a496" stroke-width=".85"/></g>
+              <g id="written-page"><use href="#paper"/><path d="m-4.6-2.1 8.1 1.4m-11.65.75 11.1 2" fill="none" stroke="#74786c" stroke-width="1.05"/></g>
+            </defs>
+            <ellipse cx="76" cy="71" rx="65" ry="3.6" fill="#858778" opacity=".10"/>
+            <!-- The writer sits behind the desk. Only the wrist and the line it draws travel together. -->
+            <g stroke="#414641" stroke-width="1.65">
+              <path d="M15 59v-9c0-4.1-2-5.8-5-5.8s-4.5 2-4.5 4.8v10" fill="#d0d7cf"/>
+              <path d="M11.5 55c1.2-9.2 5.7-18.5 14.5-19.8l8.6-1c6.6 1.1 10.4 4.6 13.3 11.2l4.8 10.8" fill="#b1c2b7"/>
+              <path d="m23 38.5 6.2 5.6 6-7.7m-9.8 4.2-4.4 12" fill="none" stroke="#7d9183" stroke-width="1.25"/>
+              <g id="head">
+                <path d="M23.3 28.8c-7.7.9-11.1-4.6-9-9.8 1.1-2.8 3.2-4.2 6.3-4.2 1.4-6.2 6.6-9.6 13.5-8.8 6.8-2.3 15 1.1 16.6 6.8.5 2.2-.1 4.2-2.4 6.6L39 32l-5.5 4.2-8.6-3.3Z" fill="#454c48"/>
+                <path d="M24.8 21.3c4.2-1.2 9-4 11.7-8.3 3.7 3.6 8.8 4.6 12.3 4.4l.6 5.1 3.1 3.1c1 .9.5 2.1-.8 2.3l-2.3.3c-.8 5.2-4.1 7.3-9.1 7.4l-2.1 3.9c-4.2.4-8.3-1.1-10.2-3.7l1.9-4.3c-3.8-.2-6.4-3-6.1-6.1" fill="#f8ebd5"/>
+                <path d="M26.4 22.7c-3.6-3.4-6.4.2-5.2 3.2.6 1.7 2.2 2.6 4.5 2.6" fill="#f8ebd5"/>
+                <path d="m43.4 20.5 3.1.8" fill="none" stroke-width="1.3"/>
+                <circle id="eye" cx="46.4" cy="24" r="1.05" fill="#393d37" stroke="none"/>
+                <path d="M43.7 29.8q1.4 1 3.4.3" fill="none" stroke-width="1.1"/>
+                <path d="M20.2 16.4q-1.5 4.2.3 7.3" fill="none" stroke="#7a827a" stroke-width="1"/>
+              </g>
+              <path d="m11 55.6 17-7.2 97.6 4.1 16.8 7.6-18.2 8.7-112.7-9.2Z" fill="#efeee7"/>
+              <path d="M11.5 59.6 124.2 69l18.2-8.9v3.1l-18.2 9.1-112.7-9.5Z" fill="#d6d5c9"/>
+              <path d="M124.2 69v3" fill="none" stroke-width="1"/>
+              <path d="M18.3 52.5q8.4 3 16.3 1.7l4-1.5q2.6-.8 5 1l1.3 1.5q.5 1.4-2.2 1.9l-7.2.7q-12.2.8-17.8-1.7" fill="#f8ebd5"/>
+              <path d="M13.9 48.9q.9 5 4 7.4l6.6.7 1.7-5.5-6.3-1.8" fill="#b1c2b7"/>
+            </g>
+            <g id="pile">
+              <use href="#paper" transform="translate(118.8 58.1) rotate(2)"/>
+              <use href="#paper" transform="translate(120.3 55.9) rotate(-2)"/>
+              <use href="#written-page" transform="translate(118.9 53.4) rotate(1)"/>
+              <use id="filed-read" href="#written-page" transform="translate(120 50.8)" opacity="0"/>
+              <use id="filed-check" href="#written-page" transform="translate(119 48.2) rotate(-1)" opacity="0"/>
+            </g>
+            <use id="fresh" href="#paper" transform="translate(72 55.5)" opacity="0"/>
+            <ellipse id="paper-shadow" cx="72" cy="57" rx="15" ry="2.3" fill="#45483f" opacity="0"/>
+            <g id="moving-page">
+              <use href="#paper"/>
+              <g fill="none" stroke="#74786c" stroke-width="1.05" stroke-dasharray="1" pathLength="1">
+                <path id="line1" pathLength="1" d="m-4.6-2.1 8.1 1.4"/>
+                <path id="line2" pathLength="1" d="m-8.15.05 11.1 2"/>
+              </g>
+            </g>
+            <g stroke="#414641" stroke-width="1.6">
+              <path id="writing-arm" fill="#b1c2b7"/>
+              <g id="pen-hand">
+                <g id="pencil">
+                  <path d="m0 0 .7-5.5L11-22.2q.9-1.6 2.4-.7l.7.4q1.2.9.3 2.2L3.9-3.7Z" fill="var(--pencil)" stroke-width="1.2"/>
+                  <path d="m0 0 .7-5.5 3.2 1.8Z" fill="#e7d7b4" stroke-width=".85"/>
+                  <path d="m0 0 .4-2.4 1.3.7Z" fill="#414641" stroke="none"/>
+                  <path d="m10.4-21.2 3.3 2.1" fill="none" stroke-width="1.1"/>
+                </g>
+                <path d="M-8.9-11.6q2.6-1.4 6.4-.5l4.4 1.2 3.5-.6q2-.1 1.6 1.6l-1.6 1.5q1.1.9.1 2.1l-2.4 1.6q-2.5 1.2-5.5-.3l-7.9-2.9" fill="#f8ebd5"/>
+              </g>
+            </g>
+          </svg>
+          <span class="working-copy">
+            <span id="step-title">正在读取文件</span>
+            <span class="meta"><span id="count">已完成 11 步</span><span class="dot" aria-hidden="true">·</span><span class="details-label">执行详情<svg class="outline chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span></span>
+          </span>
+        </span>
+        <span id="summary" aria-hidden="true">
+          <svg class="outline check" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="m6.9 10 2.1 2.2 4.1-4.4"/></svg>
+          已完成 · 10 分 3 秒 · 13 步 · 8 个文件变更
+          <svg class="outline chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </span>
+      </button>
+      <div id="log" hidden>
+        <div>示例工具记录</div>
+        <code>cat docs/ui.md</code><br>
+        <code id="last-command" hidden>npm run build</code>
+      </div>
+      <div class="copy">
+        <p id="commentary">我先看看这三张图在聊天里是怎么显示的。</p>
+        <p id="answer" aria-hidden="true">表格来自助手写的那条 Markdown 回复。</p>
+      </div>
+    </div>
+  </article>
+  <footer><button type="button" id="replay">重播动效小样</button></footer>
+</main>
+<script>
+  // Times compress the last two successful tool calls of a fictional turn for the motion study.
+  const readFinished = 2.15;
+  const checkStarted = 3.00;
+  const checkFinished = 5.45;
+  const turnFinished = 6.42;
+  const landingDuration = .72;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const element = id => document.getElementById(id);
+  const clamp = value => Math.min(1, Math.max(0, value));
+  const ease = value => value * value * (3 - 2 * value);
+  const translate = (x, y) => "translate(" + x + " " + y + ")";
+  const rotate = (angle, x, y) => "rotate(" + angle + " " + x + " " + y + ")";
+  function setText(id, value) {
+    if (element(id).textContent !== value) element(id).textContent = value;
+  }
+  function drawDesk(time, still) {
+    const isCheck = time >= checkStarted;
+    const finished = isCheck ? checkFinished : readFinished;
+    const age = time - (isCheck ? checkStarted : 0);
+    const filing = time >= finished;
+    const p = filing ? (still ? 1 : clamp((time - finished) / landingDuration)) : 0;
+    const slide = ease(p);
+    const lift = Math.sin(Math.PI * p);
+    const firstStroke = still ? 1 : ease(clamp((age - .15) / .52));
+    const secondStroke = still ? 1 : ease(clamp((age - .85) / .62));
+    const newLine = ease(clamp((age - .68) / .17));
+    const rest = still ? 1 : ease(clamp((age - 1.5) / .32));
+    const firstX = 67.4 + 8.1 * firstStroke;
+    const secondX = 63.85 + 11.1 * secondStroke;
+    let penX = firstX * (1 - newLine) + secondX * newLine;
+    let penY = (53.4 + 1.4 * firstStroke) * (1 - newLine) + (55.55 + 2 * secondStroke) * newLine;
+    penY -= 3 * Math.sin(newLine * Math.PI) + 3 * rest;
+    if (filing) { penX += 3 * lift; penY -= 7 * lift; }
+    const ink1 = filing ? 1 : firstStroke;
+    const ink2 = filing ? 1 : secondStroke;
+    element("line1").setAttribute("stroke-dashoffset", 1 - ink1);
+    element("line2").setAttribute("stroke-dashoffset", 1 - ink2);
+    element("pen-hand").setAttribute("transform", translate(penX, penY));
+    element("pencil").setAttribute("transform", rotate(-5 * rest - 8 * lift, 3.5, -8));
+    element("writing-arm").setAttribute("d", "M38 38.2q5.4-.9 9.5 4.6l3.2 4.1L" +
+      (penX - 8.1) + " " + (penY - 11.8) + "l-.8 5.6L50 52.7q-2.2.2-4.1-1.8l-7-7.1");
+    element("head").setAttribute("transform", rotate(still ? 0 : 2.6 * (1 - rest) - 2.2 * lift, 31, 36));
+    element("eye").setAttribute("cx", 46.4 + .65 * lift);
+    const pageX = 72 + (isCheck ? 47 : 48) * slide;
+    const pageY = 55.5 - (isCheck ? 7.3 : 4.7) * slide - 22 * lift;
+    element("moving-page").setAttribute("transform", translate(pageX, pageY) + " " + rotate(-15 * lift - (isCheck ? slide : 0), 0, 0));
+    element("moving-page").setAttribute("opacity", p < 1 ? 1 : 0);
+    const travel = still ? 0 : landingDuration;
+    element("filed-read").setAttribute("opacity", Number(time >= readFinished + travel));
+    element("filed-check").setAttribute("opacity", Number(time >= checkFinished + travel));
+    element("fresh").setAttribute("opacity", isCheck ? 0 : ease(clamp((p - .22) / .46)));
+    element("paper-shadow").setAttribute("cx", pageX);
+    element("paper-shadow").setAttribute("opacity", .13 * lift);
+    const settle = !still && filing ? Math.sin(Math.PI * clamp((time - finished - landingDuration) / .28)) : 0;
+    element("pile").setAttribute("transform", translate(0, .9 * settle));
+  }
+  function showFrame(time) {
+    const still = reduceMotion.matches;
+    drawDesk(time, still);
+    const travel = still ? 0 : landingDuration;
+    const steps = 11 + Number(time >= readFinished + travel) + Number(time >= checkFinished + travel);
+    const title = time < readFinished ? "正在读取文件" : time < checkStarted ? "文件已读取" :
+      time < checkFinished ? "正在运行检查" : "检查已完成";
+    setText("step-title", title);
+    setText("count", "已完成 " + steps + " 步");
+    element("last-command").hidden = time < checkStarted;
+    const collapse = still ? Number(time >= turnFinished) : ease(clamp((time - turnFinished) / .34));
+    const gone = collapse >= .5;
+    element("process").style.height = (69 - 41 * collapse) + "px";
+    element("working").style.opacity = 1 - clamp(2 * collapse);
+    element("summary").style.opacity = clamp(2 * collapse - 1);
+    element("working").setAttribute("aria-hidden", String(gone));
+    element("summary").setAttribute("aria-hidden", String(!gone));
+    element("commentary").style.opacity = 1 - clamp(2 * collapse);
+    element("answer").style.opacity = clamp(2 * collapse - 1);
+    element("commentary").setAttribute("aria-hidden", String(gone));
+    element("answer").setAttribute("aria-hidden", String(!gone));
+  }
+  let frame;
+  function replay() {
+    cancelAnimationFrame(frame);
+    const start = performance.now();
+    function tick(now) {
+      const seconds = (now - start) / 1000;
+      showFrame(seconds);
+      if (seconds < turnFinished + .4) frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  element("process").addEventListener("click", () => {
+    const log = element("log");
+    log.hidden = !log.hidden;
+    element("process").setAttribute("aria-expanded", String(!log.hidden));
+  });
+  element("replay").addEventListener("click", replay);
+  if (new URLSearchParams(location.search).has("capture")) {
+    document.querySelector("footer").hidden = true;
+    showFrame(0);
+  } else {
+    replay();
+  }
+</script>
+</html>
