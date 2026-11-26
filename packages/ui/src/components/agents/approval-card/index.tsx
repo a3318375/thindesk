@@ -346,7 +346,7 @@ export function ApprovalCard({
           <div className="flex min-w-0 items-start gap-3">
             <h3 className="min-w-0 flex-1 text-base font-medium leading-5 text-foreground">
               <ActionSwapRollText value={titleKey}>
-                {displayTitle}
+                <span className="block whitespace-pre-wrap wrap-anywhere">{displayTitle}</span>
               </ActionSwapRollText>
             </h3>
             {questionMode && interactive ? (

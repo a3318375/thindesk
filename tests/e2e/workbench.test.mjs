@@ -1941,6 +1941,22 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生提问刷新可恢复�
       await page.reload();
       await request.waitFor();
       if (approved === null) {
+        if (agent === "codex") {
+          const title = request.getByRole("heading").getByText(/^选择数据库/).filter({ visible: true });
+          for (const width of [320, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            const readable = await title.evaluate(label => {
+              const range = document.createRange();
+              range.selectNodeContents(label);
+              const lines = [...range.getClientRects()].filter(rect => rect.width > 0);
+              const box = label.closest("h3").getBoundingClientRect();
+              return lines.length > 1 && lines.every(line =>
+                line.left >= box.left - 1 && line.right <= box.right + 1 &&
+                line.top >= box.top - 1 && line.bottom <= box.bottom + 1);
+            });
+            assert.ok(readable, width + "px 下应能读完长问题和连续英文");
+          }
+        }
         await request.getByRole("radio", { name: /SQLite/ }).click();
         if (agent === "codex") {
           await request.getByRole("textbox", { name: "输入项目名称" }).waitFor();
