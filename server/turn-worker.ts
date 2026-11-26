@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, renameSync, readdirSync, unlinkSync } from
 import { join } from "node:path";
 import { runCodex } from "./codex.ts";
 import { runPi } from "./pi.ts";
+import { archiveReplyImages } from "./reply-images.ts";
 import type { AgentTurnOptions, AgentControl } from "./agent-turn.ts";
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
 
@@ -70,7 +71,9 @@ const controls = setInterval(() => {
     }
   }
 }, 100);
-function finish(notice?: string) {
+async function finish(notice?: string) {
+  try { await archiveReplyImages(directory, input.options.cwd, state.text); }
+  catch { /* The reply remains available even if its media cannot be archived. */ }
   state.running = false; state.notice = notice;
   for (const item of Object.values(state.steers) as any[]) if (item.status === "pending") { item.status = "rejected"; item.note = "本轮已结束，保留在下一轮队列"; }
   for (const request of state.requests as AgentRequest[])

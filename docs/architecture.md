@@ -78,7 +78,7 @@ SQLite：`~/.local/share/thindesk/workspace.sqlite`。`desks` 的 `personal` 行
 | `GET /api/sessions/<id>?view=full` | 完整会话，导出等显式操作使用 |
 | `GET /api/sessions/<id>/messages/<message-id>` | 指定消息的日志和 diff 正文 |
 | `GET /api/files/<id>` | 上传附件 |
-| `GET /api/project-image?session=...&path=...` | 按会话项目目录解析图片路径，校验真实位置及文件格式后传输原图 |
+| `GET /api/project-image?session=...&path=...` | 校验项目图片的位置和格式后传输原图。读取项目外的系统临时截图时还需 `message`，按该助手回复正文里的 Markdown 图片或链接查找本轮留存的原图。 |
 | `GET /api/local-file?path=...&base=...` | 只读文本预览；可选 base 是当前文档完整路径，用于相对链接解析；支持路径行号后缀，不做源文件编辑 |
 | `GET /api/models`、`/api/agents` | 运行器目录和安装信息 |
 | `GET /api/codex/quota` | 读取 Codex 账户额度窗口，返回剩余百分比、周期和重置时间。同一分钟内复用一次原生查询。 |
@@ -88,6 +88,8 @@ SQLite：`~/.local/share/thindesk/workspace.sqlite`。`desks` 的 `personal` 行
 | `/api/im` 及子路径 | 个人助手渠道配置、连接、扫码和原聊天投递重试 |
 
 服务端会话和执行状态是事实来源；焦点、滚动、面板开合、草稿与部分偏好属于浏览器。侧栏和 SSE 不发送完整消息／日志。消息行增量保存，新增消息不重写旧正文。会话摘要按版本缓存。服务启动仍会将历史记录读入内存，初次迁移／统计／全文导出也可能处理完整历史；超大数据规模下一步应按数据库分页／检索继续下推，而不是承诺无限历史都无成本。
+
+worker 收尾时把助手正文链接到的临时 PNG、JPEG、GIF 和 WebP 原图复制到该轮私有数据目录的 `reply-images/`。图片跟随运行快照保留，同名临时路径在不同轮次各存一份。旧回复第一次预览时可用仍在的原文件补存。
 
 
 ## 原生交互与配置

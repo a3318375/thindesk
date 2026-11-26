@@ -29,6 +29,7 @@
     "heat-graph": "^0.0.26",
     "katex": "^0.19.1",
     "lucide-react": "^1.77.0",
+    "mdast-util-from-markdown": "^2.1.0",
     "motion": "^12.43.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

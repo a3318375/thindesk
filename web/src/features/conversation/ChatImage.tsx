@@ -3,17 +3,21 @@ import { ImageGeneration } from "@thindesk/ui";
 import type { Components } from "react-markdown";
 import type { ElementContent } from "hast";
 import { ProjectImageViewer } from "./AttachmentViewer";
-import { projectImagePath } from "./projectImageTables";
+import { projectImagePath } from "../../../../shared/image-path";
 import { FileLink } from "../panels/DocumentPreview";
 
 export const ProjectImageSession = createContext("");
+export const ReplyImageMessage = createContext("");
 const InsideLink = createContext(false);
 
 function useProjectImage(url: string) {
   const session = useContext(ProjectImageSession);
+  const message = useContext(ReplyImageMessage);
   const path = projectImagePath(url);
   if (!session || !path) return;
-  const src = "/api/project-image?" + new URLSearchParams({ session, path });
+  const params = new URLSearchParams({ session, path });
+  if (message) params.set("message", message);
+  const src = "/api/project-image?" + params;
   return { id: src, src, alt: path.split("/").pop()! };
 }
 
@@ -32,6 +36,7 @@ function LoadedImage({ src, alt, size, zoomable }: ImageProps) {
   const card = (
     <ImageGeneration
       size={size}
+      className={failed ? "[&_[role=img]]:hidden" : undefined}
       status={failed ? "error" : dimensions ? "complete" : "generating"}
       prompt={zoomable ? undefined : alt || undefined}
       aspectRatio={

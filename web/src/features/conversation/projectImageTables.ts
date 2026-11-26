@@ -1,12 +1,5 @@
 import type { Paragraph, PhrasingContent, Root, Table } from "mdast";
-
-export function projectImagePath(url: string) {
-  if (!url || /^(?:[a-z][\w+.-]*:|\/\/|\/(?:assets|api)\/|#)/i.test(url)) return;
-  try {
-    const path = decodeURIComponent(url.split(/[?#]/, 1)[0]);
-    if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return path;
-  } catch { /* Incomplete Markdown link during streaming. */ }
-}
+import { projectImagePath } from "../../../../shared/image-path";
 
 function imageSubject(parts: PhrasingContent[]) {
   const content = parts.filter(part => part.type !== "text" || part.value.trim());

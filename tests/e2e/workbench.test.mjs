@@ -672,7 +672,9 @@ test("回复中的图片沿用 beUI 加载、就绪和失败状态，链接图�
     resolveImage();
     await image.locator("text=图片已就绪").first().waitFor();
     assert.equal(await image.getAttribute("data-state"), "complete");
-    await page.locator('.assistantMessage [data-slot=image-generation][data-state=error]').waitFor();
+    const failed = page.locator('.assistantMessage [data-slot=image-generation][data-state=error]');
+    await failed.getByText("图片加载失败", { exact: true }).waitFor();
+    assert.equal(await failed.locator('[role="img"]').isVisible(), false);
     assert.equal(await page.locator('p [data-slot=image-generation]').count(), 0);
   } finally { resolveImage(); await page.close(); }
 });
@@ -682,6 +684,8 @@ test("历史设计稿表格按行显示 beUI 图片卡、原图和说明，普�
   const filename = "设计 稿.png";
   const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
   const absolute = join(project, filename);
+  const screenshot = join(root, "临时 桌面.png");
+  await writeFile(screenshot, bytes);
   await writeFile(absolute, bytes);
   await writeFile(join(project, "second.png"), bytes);
   await writeFile(join(project, "fake.png"), "not an image");
@@ -692,6 +696,7 @@ test("历史设计稿表格按行显示 beUI 图片卡、原图和说明，普�
   session.workspace = project;
   session.running = false;
   session.messages[1].text = `| 设计稿 | 用途 |\n| --- | --- |\n| [看原图](${encodeURI(absolute)}) | 对照 |\n| [第二稿](second.png) | **布局** |\n\n| 名称 | 数量 |\n| --- | --- |\n| 方案 | 2 |\n\n![内嵌图](${encodeURI(filename)})`;
+  session.messages[1].text += "\n\n[桌面截图][desktop]\n\n[desktop]: <" + screenshot + ">";
   const db = new DatabaseSync(join(root, "workspace.sqlite"));
   try { db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify(fixture)); }
   finally { db.close(); }
@@ -716,12 +721,51 @@ test("历史设计稿表格按行显示 beUI 图片卡、原图和说明，普�
     const original = await popup;
     await original.locator("img").evaluate(img => img.decode());
     assert.deepEqual(await (await page.request.get(original.url())).body(), bytes);
+    const desktop = page.locator(".projectImage").filter({ hasText: "桌面截图" });
+    await desktop.scrollIntoViewIfNeeded();
+    await desktop.locator('[data-state=complete] img').evaluate(img => img.decode());
+    const originalScreenshot = new URL(await desktop.getByRole("link").getAttribute("href"), url);
+    assert.equal(originalScreenshot.searchParams.get("message"), session.messages[1].id);
+    await rm(screenshot);
+    assert.deepEqual(await (await page.request.get(originalScreenshot.href)).body(), bytes);
+    for (const [key, value] of [["message", session.messages[0].id], ["message", ""], ["path", join(root, "outside.png")]]) {
+      const unrelated = new URL(originalScreenshot);
+      unrelated.searchParams.set(key, value);
+      assert.equal((await page.request.get(unrelated.href)).status(), 404);
+    }
     for (const path of ["../outside.png", "link.png", "fake.png", "missing.png"]) {
       const result = await page.request.get(url + "/api/project-image?" + new URLSearchParams({ session: session.id, path }));
       assert.equal(result.status(), 404);
     }
     await original.close();
   } finally { await page.close(); }
+});
+
+test("运行结束时保存回复引用的临时截图，首次打开时可读取原图", async () => {
+  const project = await mkdtemp(join(root, "report-project-"));
+  const tempImage = join(root, "worker-screen.png");
+  const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+  await writeFile(tempImage, bytes);
+  const post = body => fetch(url + "/api/desk", {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: url }, body: JSON.stringify(body),
+  });
+  assert.equal((await post({ action: "workspace", path: project, name: "截图" })).status, 200);
+  const result = await post({ action: "message", workspace: project, agent: "codex", permission: "完全权限",
+    text: "返回临时截图：" + tempImage, attachments: [] });
+  assert.equal(result.status, 200);
+  const session = (await result.json()).sessions[0].id;
+  const fullSession = url + "/api/sessions/" + session + "?view=full";
+  let reply;
+  for (let attempt = 0; attempt < 150; attempt++) {
+    reply = (await (await fetch(fullSession)).json()).messages.at(-1);
+    if (reply.runStatus === "complete") break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(reply.runStatus, "complete");
+  await rm(tempImage);
+  const image = await fetch(url + "/api/project-image?" + new URLSearchParams({ session, message: reply.id, path: tempImage }));
+  assert.equal(image.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
 });
 
 test("粘贴截图后可只发图片，Codex 收到图片且刷新后附件保留", async () => {

@@ -1,8 +1,9 @@
 import { cliResources, changeCliResource } from "./cli-resources.ts";
 import { readCodexQuota } from "./codex-quota.ts";
 import { serveProjectImage } from "./project-image.ts";
+import { archiveReplyImage, isTemporaryImagePath, temporaryImageLinks } from "./reply-images.ts";
 import { DeskStore } from "./desk-store.ts";
-import { managedRun, readRun, controlRun, submitResponse } from "./managed-run.ts";
+import { managedRun, readRun, runDirectory, controlRun, submitResponse } from "./managed-run.ts";
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
 import { handleImRequest } from "./im/api.ts";
 import { enqueueMessage } from "./messages.ts";
@@ -17,7 +18,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { isAbsolute, normalize, join, resolve, sep, extname, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -463,7 +464,21 @@ const server = createServer(async (req, res) => {
       const filename = url.searchParams.get("path");
       if (session && filename) {
         try {
-          if (await serveProjectImage(res, session.workspace, filename, req.method === "HEAD")) return;
+          const head = req.method === "HEAD";
+          if (isTemporaryImagePath(session.workspace, filename)) {
+            const messageId = url.searchParams.get("message");
+            const message = messageId && session.messages.find(m => m.id === messageId);
+            if (message && message.role === "assistant" && (await temporaryImageLinks(session.workspace, message.text)).has(filename)) {
+              const name = basename(filename);
+              if (session.running && message === session.messages.at(-1) && !message.finishedAt) {
+                if (await serveProjectImage(res, tmpdir(), filename, head, name, true)) return;
+              } else {
+                const run = runDirectory(dataDirectory, message.runId || message.id);
+                const archived = await archiveReplyImage(run, filename);
+                if (archived && await serveProjectImage(res, run, archived, head, name)) return;
+              }
+            }
+          } else if (await serveProjectImage(res, session.workspace, filename, head)) return;
         } catch {
           if (res.headersSent || res.destroyed) return;
         }

@@ -61,6 +61,14 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (method === "turn/start") {
     turnId = randomUUID();
     result = { turn: { id: turnId } };
+    const screenshot = params.input.find(part => part.text?.startsWith("返回临时截图："));
+    if (screenshot) {
+      emit({ id, result });
+      const text = "[桌面截图](<" + screenshot.text.slice("返回临时截图：".length) + ">)";
+      emit({ method: "item/completed", params: { threadId, turnId, item: { id: "screen", type: "agentMessage", phase: "final_answer", text } } });
+      emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
     if (params.input.some(i => i.text?.includes("模拟子代理委托"))) {
       emit({ id, result });
       const notify = (method, item) => emit({ method, params: { threadId, turnId, item } });

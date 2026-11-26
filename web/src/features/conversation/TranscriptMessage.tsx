@@ -18,6 +18,7 @@ import { copyText } from "../../components/clipboard";
 import { MessagePrimitive } from "@assistant-ui/react";
 import { useState } from "react";
 import { AssistantMarkdown } from "./MessageMarkdown";
+import { ReplyImageMessage } from "./ChatImage";
 import { StoredAttachments } from "./StoredAttachments";
 import { ErrorState } from "../../components/assistant-ui/elements/error-state";
 import { StoppedRun } from "../../components/assistant-ui/elements/stopped-run";
@@ -283,11 +284,13 @@ export function TranscriptMessage({
                           )
                         }
                       >
-                        <MessagePrimitive.Parts>
-                          {({ part }) =>
-                            part.type === "text" ? <AssistantMarkdown /> : null
-                          }
-                        </MessagePrimitive.Parts>
+                        <ReplyImageMessage.Provider value={m.id}>
+                          <MessagePrimitive.Parts>
+                            {({ part }) =>
+                              part.type === "text" ? <AssistantMarkdown /> : null
+                            }
+                          </MessagePrimitive.Parts>
+                        </ReplyImageMessage.Provider>
                       </StreamingResponse>
                     </MessageBubbleContent>
                   </MessageBubble>
