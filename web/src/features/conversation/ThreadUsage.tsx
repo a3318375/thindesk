@@ -1,8 +1,37 @@
-import { MotionButton } from "@thindesk/ui";
+import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton } from "@thindesk/ui";
 import type { Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
-import { compact, tokensOf, turnsOf } from "../usage";
+import { compact, tokensOf, turnOutputRate, turnsOf } from "../usage";
 import { CodexQuota } from "./CodexQuota";
+
+const rateNumber = new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: 3 });
+const detailNumber = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 3 });
+
+function OutputRate({ session }: { session: Session }) {
+  const rate = turnOutputRate(session);
+  const value = rate ? rateNumber.format(rate.perSecond) : "—";
+  const label = rate?.sample ? "示例输出速度" : "本轮平均输出速度";
+  return (
+    <MorphPopover>
+      <MorphPopoverTrigger>
+        <MotionButton size="sm" variant="ghost" className="px-2 text-xs tabular-nums text-muted-foreground"
+          aria-label={label + " " + value + " tok/s"} title={label}>
+          {rate?.sample ? "示例 " : ""}{value} tok/s
+        </MotionButton>
+      </MorphPopoverTrigger>
+      <MorphPopoverContent radius={12} className="w-64 max-w-[calc(100vw-24px)] space-y-1 p-3 text-xs">
+        <p className="font-medium">{label}</p>
+        {rate ? (
+          <p className="tabular-nums">{detailNumber.format(rate.tokens)} 个输出 token ÷ {detailNumber.format(rate.seconds)} 秒</p>
+        ) : <p>{session.running ? "等待本轮用量回执。" : "这轮缺少输出用量或有效耗时。"}</p>}
+        <p className="text-muted-foreground">
+          {rate?.sample ? "示例按回复 token 和回复耗时计算。" : "从本轮开始处理算起，包含工具执行和等待时间，只计输出 token。"}
+          {session.running && "运行中随回执更新。"}
+        </p>
+      </MorphPopoverContent>
+    </MorphPopover>
+  );
+}
 
 function ContextUsageButton({
   usage,
@@ -46,10 +75,6 @@ export function ThreadUsage({
   const usage = session.sampleUsage;
   const actual = session.tokenUsage;
   const tokens = actual?.total.totalTokens ?? tokensOf(session);
-  const rate =
-    !actual && usage && usage.seconds[1] > 0
-      ? Math.round(usage.tokens[7] / usage.seconds[1])
-      : undefined;
   const cached = actual?.total.cachedInputTokens ?? usage?.cached ?? 0;
   const input = actual?.total.inputTokens ?? tokens;
   const hit = input ? Math.round((100 * cached) / input) : 0;
@@ -58,11 +83,10 @@ export function ThreadUsage({
       <details name="thread-stat">
         <summary>
           <Icon name="gauge" size={16} />
-          {turns} 轮 {steps} 步{rate !== undefined && <> · {rate} tok/s</>}
+          {turns} 轮 {steps} 步
         </summary>
         <p>
           {turns} 轮对话，{steps} 个助手步骤。
-          {rate !== undefined && <>示例输出速率按回复 Token 和回复耗时计算。</>}
         </p>
       </details>
       {(actual || usage) && (
@@ -79,6 +103,7 @@ export function ThreadUsage({
       )}
       <ContextUsageButton usage={actual} onClick={openInsights} />
       <CodexQuota />
+      <OutputRate session={session} />
     </div>
   );
 }

@@ -1,8 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { insightsView } from "../../server/insights.ts";
+import { turnOutputRate } from "../../web/src/features/usage.ts";
 const usage = (totalTokens) => ({ inputTokens: totalTokens - 100, outputTokens: 100, cachedInputTokens: 50, reasoningOutputTokens: 20, totalTokens });
 const make = (session) => insightsView({ sessions: [{ id: "test", title: "标题", workspace: "/project", messages: [], ...session }] }).sessions[0];
+test("本轮输出速度只用本轮回执，结束后固定，缺少用量或计时显示未知", () => {
+  const previous = { role: "assistant", startedAt: 1000, finishedAt: 2000, tokenUsage: usage(900) };
+  const current = { role: "assistant", startedAt: 10000 };
+  const session = { running: true, messages: [previous, current], updatedAt: 12000,
+    tokenUsage: { total: usage(20000), last: usage(3000) } };
+  assert.equal(turnOutputRate(session), undefined);
+  current.tokenUsage = usage(500);
+  assert.deepEqual(turnOutputRate(session), { tokens: 100, seconds: 2, perSecond: 50, sample: false });
+  current.finishedAt = 15000;
+  session.running = false;
+  session.updatedAt = 30000;
+  assert.equal(turnOutputRate(session).perSecond, 20);
+  current.finishedAt = current.startedAt;
+  assert.equal(turnOutputRate(session), undefined);
+  delete current.finishedAt;
+  assert.equal(turnOutputRate(session), undefined);
+});
 test("历史累计用量不冒充最后一天用量；未保留原文或工具输出", () => {
   const result = make({ updatedAt: Date.now(), tokenUsage: { total: usage(10000), last: usage(1000), modelContextWindow: 20000 }, messages: [{ id: "m", role: "assistant", text: "x".repeat(10000), activity: [{ kind: "tool", label: "read_file", output: "SECRET_OUTPUT" }] }] });
   assert.equal(result.undatedTokens, 10000);

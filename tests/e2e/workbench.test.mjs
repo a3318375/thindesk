@@ -1714,7 +1714,7 @@ test("标题栏统计打开完整洞察，按模型计价、筛选与返回保�
   };
   session.messages[1].tokenUsage = session.tokenUsage.last;
   session.messages[1].finishedAt = Date.now();
-  session.messages[1].startedAt = Date.now() - 10000;
+  session.messages[1].startedAt = session.messages[1].finishedAt - 10000;
   session.messages[1].activity = [{ id: "command", kind: "tool", label: "exec_command", command: "npm run build", status: "complete", durationMs: 2000 }];
   db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify(state)); db.close();
   const page = await browser.newPage({ viewport: { width: 1912, height: 1100 } });
@@ -1768,8 +1768,17 @@ test("标题栏统计打开完整洞察，按模型计价、筛选与返回保�
     const turns = statsGroup.locator("summary");
     const amount = statsGroup.getByRole("button", { name: "查看上下文与用量" });
     const gauge = statsGroup.getByRole("button", { name: "上下文已用 15%" });
+    const speed = statsGroup.getByRole("button", { name: "本轮平均输出速度 30 tok/s", exact: true });
     for (const width of [1366, 320]) {
       await page.setViewportSize({ width, height: 844 });
+      await speed.click();
+      const formula = page.getByRole("dialog", { name: "本轮平均输出速度 30 tok/s" });
+      await formula.getByText("300 个输出 token ÷ 10 秒", { exact: true }).waitFor();
+      const speedBox = await speed.boundingBox();
+      const formulaBox = await formula.boundingBox();
+      assert.ok([speedBox, formulaBox].every(box => box.x >= 0 && box.x + box.width <= width));
+      await page.keyboard.press("Escape");
+      await formula.waitFor({ state: "hidden" });
       await quota.click();
       const limits = page.getByRole("dialog", { name: "Codex 周额度剩余 61%" });
       await limits.getByText("5 小时额度剩余 0%").waitFor();
