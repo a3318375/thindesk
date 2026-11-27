@@ -386,6 +386,9 @@ function App() {
         effort,
       ) => {
         try {
+          if (current && location.hash.slice(1) === current.id) {
+            messageScroller.current?.followLatest();
+          }
           const d = await update({
             action: "message",
             agent,
@@ -399,13 +402,7 @@ function App() {
             text,
             attachments: await encodeAttachments(attachments),
           });
-          const s = current
-            ? d.sessions.find((x) => x.id === current.id)
-            : d.sessions[0];
-          if (s && (!current || location.hash.slice(1) === current.id)) {
-            if (current) messageScroller.current?.followLatest();
-            openSession(s);
-          }
+          if (!current && !location.hash && d.sessions[0]) openSession(d.sessions[0]);
         } catch (e) {
           setError(String(e));
           throw e;

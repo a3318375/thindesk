@@ -363,7 +363,8 @@ export function MessageScroller({
 
   useEffect(() => {
     const content = contentRef.current;
-    if (!content || typeof ResizeObserver === "undefined") return;
+    const viewport = viewportRef.current;
+    if (!content || !viewport || typeof ResizeObserver === "undefined") return;
 
     const observer = new ResizeObserver(() => {
       scheduleRailSync();
@@ -371,6 +372,7 @@ export function MessageScroller({
       scrollToEnd(reduce || !smooth ? "auto" : "smooth");
     });
     observer.observe(content);
+    observer.observe(viewport);
 
     return () => observer.disconnect();
   }, [followOutput, reduce, scheduleRailSync, scrollToEnd, smooth]);

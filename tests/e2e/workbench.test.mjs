@@ -16,7 +16,7 @@ let browser, server, root, url;
 before(async () => {
   root = await mkdtemp(join(tmpdir(), "thindesk-e2e-"));
   server = spawn(process.execPath, ["server/index.ts"], {
-    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", THINDESK_RUN_LAUNCHER: "process", CODEX_HOME: join(root,"codex-config"), PI_CODING_AGENT_DIR: join(root,"pi-config"), THINDESK_DATA: root, THINDESK_CODEX: resolve("tests/fixtures/codex.mjs"), THINDESK_PI: resolve("tests/fixtures/pi.mjs") },
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", THINDESK_RUN_LAUNCHER: "process", CODEX_HOME: join(root,"codex-config"), PI_CODING_AGENT_DIR: join(root,"pi-config"), THINDESK_DATA: root, THINDESK_PERSONAL_DIR: join(root,"personal-assistant"), THINDESK_CODEX: resolve("tests/fixtures/codex.mjs"), THINDESK_PI: resolve("tests/fixtures/pi.mjs") },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const [message] = await Promise.race([
@@ -1699,6 +1699,72 @@ test("刷新和重新打开长会话定位末尾，手动上翻不被内容变�
     await atBottom();
     await page.locator(".assistantMessage").last().getByText(/^测试回复/).first().waitFor();
     await atBottom();
+  } finally { await page.close(); }
+});
+
+for (const mobile of [false, true]) test(`个人助手从历史位置${mobile ? "触屏点击" : "按 Enter "}发送时立即回到底部，回复期间继续跟随`, async () => {
+  const id = "personal-assistant";
+  const messages = Array.from({ length: 34 }, (_, i) => ({
+    id: `personal-history-${i}`,
+    role: i % 2 ? "assistant" : "user",
+    origin: i % 4 < 2 ? "Telegram" : "web",
+    text: i % 2 ? `第 ${i} 条回复\n\n` + "这是一段较长的历史回复。\n\n".repeat(8) : `第 ${i} 条提问`,
+  }));
+  const db = new DatabaseSync(join(root, "workspace.sqlite"));
+  try {
+    const session = { id, title: "个人助手", workspace: join(root, id), messages };
+    db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify({ ...review, sessions: [session] }));
+  } finally { db.close(); }
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    hasTouch: mobile,
+    isMobile: mobile,
+  });
+  try {
+    await page.goto(url);
+    if (mobile) await page.getByRole("button", { name: "打开侧边栏", exact: true }).last().tap();
+    await page.getByRole("button", { name: "个人助手", exact: true }).click();
+    const viewport = page.getByRole("region", { name: "对话记录" });
+    const atBottom = () => page.waitForFunction(() => {
+      const el = document.querySelector(".messages");
+      return el && el.scrollHeight > el.clientHeight && el.scrollHeight - el.clientHeight - el.scrollTop <= 2;
+    }, undefined, { timeout: 3000 });
+    await atBottom();
+    const historyLength = await page.evaluate(() => history.length);
+    await viewport.evaluate(el => { el.scrollTop = 300; });
+    await page.getByRole("button", { name: "回到最新消息" }).waitFor();
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    await input.fill("活动记录测试");
+    const allowSend = Promise.withResolvers();
+    const allowReceipt = Promise.withResolvers();
+    await page.route(/\/api\/desk\?/, async route => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().action !== "message")
+        return route.continue();
+      await allowSend.promise;
+      const response = await route.fetch();
+      await allowReceipt.promise;
+      await route.fulfill({ response });
+    });
+    const sendButton = page.getByRole("button", { name: "发送消息", exact: true });
+    if (mobile) await sendButton.tap();
+    else await input.press("Enter");
+    await atBottom();
+    allowSend.resolve();
+    await page.locator(".bubble").getByText("活动记录测试", { exact: true }).waitFor();
+    await page.getByText("我会先检查项目，再运行构建。", { exact: true }).first().waitFor();
+    await atBottom();
+    await page.locator(".assistantMessage").last().getByText(/^测试回复/).first().waitFor();
+    await atBottom();
+    const previousHeight = await viewport.evaluate(el => el.clientHeight);
+    await input.fill("第一行\n第二行\n第三行\n第四行");
+    await page.waitForFunction(previous => document.querySelector(".messages").clientHeight < previous, previousHeight);
+    await atBottom();
+    await viewport.evaluate(el => { el.scrollTop = 300; });
+    await page.getByRole("button", { name: "回到最新消息" }).waitFor();
+    allowReceipt.resolve();
+    await sendButton.click({ trial: true });
+    assert.equal(await viewport.evaluate(el => el.scrollTop), 300, "迟到的发送回执保留手动上翻的位置");
+    assert.equal(await page.evaluate(() => history.length), historyLength, "同一次发送只更新当前会话");
   } finally { await page.close(); }
 });
 
