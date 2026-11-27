@@ -44,8 +44,11 @@ const controls = setInterval(() => {
         const pending = command.steer;
         if (state.steers[pending.id]) continue;
         state.steers[pending.id] = { status: "pending" };
-        const result = (accepted: boolean, note?: string) => {
-          state.steers[pending.id] = { status: accepted ? "accepted" : "rejected", note };
+        // The next reply can arrive in the same snapshot as the acknowledgement.
+        const result = (accepted: boolean, note?: string, progress?: string) => {
+          state.steers[pending.id] = accepted
+            ? { status: "accepted", progress, acceptedAt: Date.now() }
+            : { status: "rejected", note };
           dirty = true;
         };
         if (cancel?.steer) cancel.steer({ ...pending, files: (pending.files || []).map((f: any) => ({ name: f.name, bytes: Buffer.from(f.base64, "base64") })) }, result);

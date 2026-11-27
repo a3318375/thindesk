@@ -17,6 +17,9 @@ if (cli[0] === "mcp") {
 }
 const emit = (message) => console.log(JSON.stringify(message));
 let threadId, turnId, resumed;
+function progress(id, text) {
+  emit({ method: "item/completed", params: { threadId, turnId, item: { id, type: "agentMessage", phase: "commentary", text } } });
+}
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params, result: nativeResult } = JSON.parse(line);
   if (id === "question-native" || id === "approval-native") {
@@ -44,6 +47,16 @@ for await (const line of createInterface({ input: process.stdin })) {
       continue;
     }
     emit({id,result:{turnId}});
+    if (params.input.some(part => part.text === "插队问题二")) {
+      emit({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "note-1", delta: "迟到的旧文字" } });
+      progress("note-2", "正在检查第二个问题。");
+      continue;
+    }
+    if (params.input.some(part => part.text === "插队问题三")) {
+      emit({ method: "item/completed", params: { threadId, turnId, item: { id: "final", type: "agentMessage", phase: "final_answer", text: "三个问题的最终回答。" } } });
+      emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
     if (params.input.some(p => p.text?.includes("下一步怎么做？")))
       emit({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "partial-before-answer", delta: "半截回答的迟到片段" } });
     setTimeout(()=>{
@@ -61,6 +74,11 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (method === "turn/start") {
     turnId = randomUUID();
     result = { turn: { id: turnId } };
+    if (params.input.some(part => part.text === "连续插队测试")) {
+      emit({ id, result });
+      progress("note-1", "正在检查第一个问题。");
+      continue;
+    }
     const screenshot = params.input.find(part => part.text?.startsWith("返回临时截图："));
     if (screenshot) {
       emit({ id, result });
@@ -87,6 +105,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     const asyncPrompt = params.input.find(i => ["异步提问进行中", "异步提问已结束"].includes(i.text));
     if (asyncPrompt) {
       emit({ id, result });
+      if (asyncPrompt.text === "异步提问进行中")
+        emit({ method: "item/completed", params: { threadId, turnId, item: { id: "before-question", type: "agentMessage", text: "已有的规范已整理。" } } });
       const item = { id: "async-question", type: "agentMessage", phase: "final_answer", delivery: "async",
         text: "下一步怎么做？\n- 先定规范\n- 迁移界面", questions: [{ title: "下一步怎么做？", options: ["先定规范", "迁移界面"] }] };
       emit({ method: "item/completed", params: { threadId, turnId, item } });

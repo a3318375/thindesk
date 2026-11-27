@@ -203,7 +203,7 @@ function startNext(sessionId: string) {
     publish(state);
   }
 }
-function steerQueued(sessionId: string, itemId: string) {
+function steerQueued(sessionId: string, itemId: string, answeringQuestion = false) {
   const state = getDesk();
   const session = state.sessions.find(s => s.id === sessionId);
   const item = session?.queue?.find(q => q.id === itemId);
@@ -229,7 +229,7 @@ function steerQueued(sessionId: string, itemId: string) {
   publish(state);
   try {
     controlRun(dataDirectory, reply.runId, { steer: {
-      id: item.id, text: item.text,
+      id: item.id, text: item.text, answeringQuestion,
       files: item.attachments.map(file => {
         const stored = readFile.get(file.id, id);
         if (!stored) throw Error("补充附件不存在");
@@ -384,7 +384,20 @@ function answer(
         if (!item || result.status === "pending") continue;
         if (result.status === "accepted") {
           const position = session.messages.findIndex(m => m.id === messageId);
-          if (position >= 0) session.messages.splice(position, 0, { id: item.id, role: "user", text: item.text, attachments: item.attachments, origin: item.origin || "web", createdAt: Date.now(), steered: true });
+          if (position < 0) continue;
+          const createdAt = result.acceptedAt ?? Date.now();
+          const reply = session.messages[position];
+          const progress = result.progress ? [{
+            id: item.id + "-progress", role: "assistant" as const, text: result.progress,
+            progressBeforeSteer: item.id, createdAt: reply.createdAt ?? createdAt,
+          }] : [];
+          reply.createdAt = createdAt;
+          reply.text = text;
+          reply.activity = activity;
+          session.messages.splice(position, 0, ...progress, {
+            id: item.id, role: "user", text: item.text, attachments: item.attachments,
+            origin: item.origin || "web", createdAt, steered: true,
+          });
           session.queue = session.queue!.filter(q => q.id !== itemId);
         } else { item.steering = false; item.steeringNote = result.note || "CLI 当前无法接收，保留在下一轮队列"; }
         changed = true;
@@ -697,7 +710,7 @@ const server = createServer(async (req, res) => {
           agent: session.agent || "codex", model: session.model || "", effort: session.effort,
           permission: session.permission || "仅可查看", mode: session.mode || "标准模式",
         }, session.id, undefined, immediate);
-        afterSave = () => immediate ? steerQueued(session.id, id) : startNext(session.id);
+        afterSave = () => immediate ? steerQueued(session.id, id, true) : startNext(session.id);
       }
       message.questionReplies = { ...message.questionReplies, [question.id]: { ...response, promptText: question.text } };
     } else if (input.action === "respond") {

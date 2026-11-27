@@ -273,7 +273,7 @@ test("IM 配置在新入口中保存，Agent 信息可见，界面语言刷新�
 });
 
 test("项目示例展开五条、继续翻阅、打开旧会话、重新折叠；同一批数据进入洞察", async () => {
-  const ctx = await browser.newContext({ locale: "zh-CN" });
+  const ctx = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce" });
   try {
     const p = await ctx.newPage();
     await p.goto(url);
@@ -2034,6 +2034,10 @@ for (const live of [true, false]) test("Codex 异步选项在" + (live ? "运行
     const reply = saved.messages.find(m => m.questionReplies);
     assert.equal(saved.messages.filter(m => m.role === "user" && m.text.includes("先定规范")).length, 1);
     assert.doesNotMatch(reply.text, /半截回答/);
+    if (live) {
+      await page.locator('[data-slot="saved-commentary"]').getByText("已有的规范已整理。", { exact: true }).waitFor();
+      assert.ok(saved.messages.every(message => !message.text.includes("半截回答")));
+    }
     assert.equal(await page.locator(".assistantMessage .markdown").filter({ hasText: "下一步怎么做？\n-" }).count(), 0);
     const duplicate = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: {
       session: session.id, action: "answer-question", message: reply.id, request: "async-question", answers: { 0: "迁移界面" },
@@ -2279,6 +2283,65 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生插话沿用同一轮�
       }
     }
   }finally{await ctx.close();}
+});
+
+for (const agent of ["codex", "pi"]) test(`${agent} 个人助手连续插队，分别保留每次提问前的临时回答`, async () => {
+  const ctx = await browser.newContext();
+  try {
+    const post = data => ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data });
+    const desk = await (await post({ action: "open-personal" })).json();
+    const session = desk.sessions.find(item => item.id === "personal-assistant");
+    const first = "连续插队测试", second = "插队问题二", third = "插队问题三";
+    const progress1 = "正在检查第一个问题。", progress2 = "正在检查第二个问题。", final = "三个问题的最终回答。";
+    assert.ok((await post({ action: "message", session: session.id, workspace: session.workspace,
+      text: first, attachments: [], agent, permission: "完全权限" })).ok());
+    const page = await ctx.newPage();
+    await page.goto(url + "/#" + session.id);
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    const queue = page.getByRole("region", { name: "待发送的追加问题" });
+    const transcript = page.getByRole("region", { name: "对话记录" });
+    const rows = transcript.locator("[data-message-id]");
+    const contents = () => rows.locator(".bubble, .markdown").allTextContents();
+    await transcript.getByText(progress1, { exact: true }).first().waitFor();
+    const run = await rows.last().getAttribute("data-message-id");
+
+    await input.fill("不能插队");
+    await input.press("Control+Shift+Enter");
+    await queue.getByText(/CLI 当前无法接收/).waitFor();
+    assert.deepEqual(await contents(), [first, progress1]);
+    await queue.getByRole("button", { name: "取消这条追加问题" }).click();
+    await input.fill(second);
+    await input.press("Enter");
+    await queue.getByText(second, { exact: true }).waitFor();
+    assert.equal(await transcript.locator('[data-slot="saved-commentary"]').count(), 0);
+    await queue.getByRole("button", { name: "补充到本轮" }).click();
+    for (const reload of [false, true]) {
+      if (reload) await page.reload();
+      await transcript.locator('[data-slot="live-commentary"]').getByText(progress2, { exact: true }).waitFor();
+      assert.deepEqual(await contents(), [first, progress1, second, progress2]);
+    }
+    await input.fill(third);
+    await input.press("Control+Shift+Enter");
+    for (const reload of [false, true]) {
+      if (reload) await page.reload();
+      await transcript.locator(".markdown").getByText(final, { exact: true }).waitFor();
+      assert.deepEqual(await contents(), [first, progress1, second, progress2, third, final]);
+      assert.equal(await rows.last().getAttribute("data-message-id"), run);
+      assert.equal(await transcript.locator('[data-slot="live-commentary"]').count(), 0);
+    }
+    const current = await (await ctx.request.get(url + "/api/sessions/" + session.id)).json();
+    assert.equal(current.stepCount, 1);
+    assert.equal(current.messages.at(-1).runId, run);
+    assert.equal(current.messages.at(-1).runStatus, "complete");
+    const times = current.messages.map(message => message.createdAt);
+    assert.deepEqual(times, times.toSorted((a, b) => a - b));
+    assert.ok(current.messages.at(-1).startedAt <= times[1]);
+    const db = new DatabaseSync(join(root, "workspace.sqlite"), { readOnly: true });
+    try {
+      const saved = db.prepare("SELECT json_extract(body,'$.text') AS text FROM desk_messages WHERE session=? ORDER BY position").all(session.id);
+      assert.deepEqual(saved.map(row => row.text), [first, progress1, second, progress2, third, final]);
+    } finally { db.close(); }
+  } finally { await ctx.close(); }
 });
 
 for (const agent of ["codex", "pi"]) test(`${agent} CLI 自动压缩显示开始与完成，刷新保留原生状态`, async () => {

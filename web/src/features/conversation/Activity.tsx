@@ -6,7 +6,15 @@ import { AgentActivity, MessageBubble, MessageBubbleContent, ThinkingShimmer, To
 import { Button } from "../../components/ui";
 import { ToolOutput } from "./ToolOutput";
 import { MessageMarkdown } from "./MessageMarkdown";
-import type { ActivityEntry, Message } from "../../../../shared/workspace";
+import { liveCommentary, type ActivityEntry, type Message } from "../../../../shared/workspace";
+
+export function CommentaryBubble({ text, live = false }: { text: string; live?: boolean }) {
+  return (
+    <MessageBubble variant="ghost" className="w-full" data-slot={live ? "live-commentary" : "saved-commentary"}>
+      <MessageBubbleContent><MessageMarkdown>{text}</MessageMarkdown></MessageBubbleContent>
+    </MessageBubble>
+  );
+}
 
 function ToolEntry({
   message,
@@ -205,7 +213,7 @@ export function Activity({
             : "已完成";
   const steps = entries.filter((entry) => entry.kind !== "commentary").length;
   const commentary = running && showLiveCommentary && (hidden || !open)
-    ? entries.findLast(entry => entry.kind === "commentary" && entry.text?.trim())?.text
+    ? liveCommentary(entries)
     : undefined;
   const fileCount = new Set(
     entries.flatMap((entry) => entry.files?.map((f) => f.path) || []),
@@ -251,13 +259,7 @@ export function Activity({
         )}
       </div>
       {attention}
-      {commentary && (
-        <MessageBubble variant="ghost" className="w-full" data-slot="live-commentary">
-          <MessageBubbleContent>
-            <MessageMarkdown>{commentary}</MessageMarkdown>
-          </MessageBubbleContent>
-        </MessageBubble>
-      )}
+      {commentary && <CommentaryBubble text={commentary} live />}
       {children}
     </>
   );

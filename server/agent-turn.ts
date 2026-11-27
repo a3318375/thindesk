@@ -1,8 +1,7 @@
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
-import type {
-  ActivityEntry,
-  Message,
-  TokenUsage,
+import {
+  liveCommentary, messageBody,
+  type ActivityEntry, type Message, type TokenUsage,
 } from "../shared/workspace.ts";
 export type AgentTurnOptions = {
   cwd: string;
@@ -25,7 +24,17 @@ export type AgentTurnOptions = {
   onEnd: (notice?: string) => void;
 };
 
-export type SteerInput = { id: string; text: string; files: { name: string; bytes: Buffer }[] };
+export type SteerInput = {
+  id: string;
+  text: string;
+  files: { name: string; bytes: Buffer }[];
+  answeringQuestion?: boolean;
+};
+export type SteerCallback = (accepted: boolean, note?: string, progress?: string) => void;
+export function steerProgress(text: string, activity: ActivityEntry[]) {
+  const body = messageBody({ text, activity });
+  return body.trim() ? body : liveCommentary(activity);
+}
 export type AgentControl = (() => void) & {
-  steer?: (input: SteerInput, done: (accepted: boolean, note?: string) => void) => void;
+  steer?: (input: SteerInput, done: SteerCallback) => void;
 };

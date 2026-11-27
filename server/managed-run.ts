@@ -86,7 +86,7 @@ export function managedRun(
       ended = true; clearInterval(poll); options.onEnd(snapshot.notice);
     }
   }, 120);
-  let onSteers: ((results: Record<string, { status: string; note?: string }>) => void) | undefined;
+  let onSteers: ((results: Record<string, { status: string; note?: string; progress?: string; acceptedAt?: number }>) => void) | undefined;
   let onRequests: ((requests: AgentRequest[]) => void) | undefined;
   return {
     cancel: () => controlRun(data, runId, { stop: true }),

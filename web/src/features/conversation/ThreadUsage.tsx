@@ -1,5 +1,5 @@
 import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton } from "@thindesk/ui";
-import type { Session } from "../../../../shared/workspace";
+import { isRunReply, type Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
 import { compact, tokensOf, turnOutputRate, turnsOf } from "../usage";
 import { CodexQuota } from "./CodexQuota";
@@ -71,7 +71,7 @@ export function ThreadUsage({
   const turns = turnsOf(session);
   const steps =
     session.stepCount ??
-    session.messages.filter((m) => m.role === "assistant").length;
+    session.messages.filter(isRunReply).length;
   const usage = session.sampleUsage;
   const actual = session.tokenUsage;
   const tokens = actual?.total.totalTokens ?? tokensOf(session);

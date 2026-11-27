@@ -7,7 +7,7 @@ import { basename, extname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { agents } from "./agents.ts";
 import type { ActivityEntry } from "../shared/workspace.ts";
-import type { AgentTurnOptions, AgentControl, SteerInput } from "./agent-turn.ts";
+import { steerProgress, type AgentTurnOptions, type AgentControl, type SteerCallback, type SteerInput } from "./agent-turn.ts";
 
 // One stdio connection owns a single turn. Codex persists the thread between turns.
 export function runCodex(o: AgentTurnOptions) {
@@ -32,15 +32,17 @@ export function runCodex(o: AgentTurnOptions) {
   let compacting = false;
   let timer: NodeJS.Timeout | undefined,
     temp = "";
-  const items = new Map<string, { text: string; phase?: string }>();
-  const completedMessages = new Set<string>();
+  const items = new Map<string, { text: string; phase?: string; complete?: boolean }>();
   const interruptedMessages = new Set<string>();
   const activity = new Map<string, ActivityEntry>();
   let steerSequence = 1000;
   const steering = new Map<number, (accepted: boolean, note?: string) => void>();
+  const replyText = (completeOnly = false) => [...items.values()]
+    .filter(item => item.phase !== "commentary" && (!completeOnly || item.complete))
+    .map(item => item.text).join("\n\n");
   function updateText() {
     for (const [id, item] of items) {
-      if (item.phase === "commentary")
+      if (item.phase === "commentary" && activity.get(id)?.kind !== "question")
         activity.set(id, {
           id,
           kind: "commentary",
@@ -49,12 +51,7 @@ export function runCodex(o: AgentTurnOptions) {
         });
     }
     o.onActivity([...activity.values()]);
-    o.onText(
-      [...items.values()]
-        .filter((item) => item.phase !== "commentary")
-        .map((item) => item.text)
-        .join("\n\n"),
-    );
+    o.onText(replyText());
   }
   const send = (object: object) => {
     if (!closed && !child.stdin.destroyed)
@@ -244,7 +241,6 @@ export function runCodex(o: AgentTurnOptions) {
           p.item?.type === "agentMessage"
         ) {
           if (interruptedMessages.has(p.item.id)) return;
-          if (e.method === "item/completed") completedMessages.add(p.item.id);
           if (p.item.delivery === "async" && p.item.questions?.length && (!turn || !p.turnId || p.turnId === turn)) {
             const questions = p.item.questions.map((q: { title: string; options?: string[] }, index: number) => ({
               id: String(index), question: q.title, options: q.options?.map(label => ({ label })),
@@ -255,6 +251,7 @@ export function runCodex(o: AgentTurnOptions) {
           items.set(p.item.id, {
             text: p.item.text || items.get(p.item.id)?.text || "",
             phase: p.item.phase ?? items.get(p.item.id)?.phase,
+            complete: e.method === "item/completed",
           });
         } else if (e.method === "item/reasoning/summaryTextDelta") {
           const old = activity.get(p.itemId);
@@ -360,7 +357,7 @@ export function runCodex(o: AgentTurnOptions) {
     clientInfo: { name: "thindesk", title: "ThinDesk", version: "1" },
   });
   const control: AgentControl = Object.assign(cancel, {
-    steer(input: SteerInput, done: (accepted: boolean, note?: string) => void) {
+    steer(input: SteerInput, done: SteerCallback) {
       if (closed || cancelled || !turn) return done(false, "当前没有可接收补充的活动轮次");
       const id = ++steerSequence;
       const parts: object[] = [{ type: "text", text: input.text, text_elements: [] }];
@@ -372,18 +369,20 @@ export function runCodex(o: AgentTurnOptions) {
           ? { type: "localImage", path }
           : { type: "text", text: "附件 " + file.name + " 的本地路径：" + path, text_elements: [] });
       }
-      const partials = [...items].filter(([messageId, item]) =>
-        item.phase !== "commentary" && !completedMessages.has(messageId)).map(([messageId]) => messageId);
+      const priorItems = [...items.keys()];
+      const progress = steerProgress(replyText(input.answeringQuestion), [...activity.values()]);
       steering.set(id, (accepted, note) => {
         if (accepted) {
-          for (const messageId of partials) {
-            if (completedMessages.has(messageId)) continue;
+          for (const messageId of priorItems) {
+            const entry = activity.get(messageId);
+            if (entry?.kind === "question") continue;
+            if (entry?.kind === "commentary") activity.set(messageId, { ...entry, beforeSteer: true });
             interruptedMessages.add(messageId);
             items.delete(messageId);
           }
           updateText();
         }
-        done(accepted, note);
+        done(accepted, note, progress);
       });
       request(id, "turn/steer", { threadId: thread, expectedTurnId: turn, input: parts, clientUserMessageId: input.id });
     },

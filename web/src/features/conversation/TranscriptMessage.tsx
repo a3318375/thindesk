@@ -24,7 +24,7 @@ import { ErrorState } from "../../components/assistant-ui/elements/error-state";
 import { StoppedRun } from "../../components/assistant-ui/elements/stopped-run";
 import { messageBody } from "../../../../shared/workspace";
 import type { Message } from "../../../../shared/workspace";
-import { Activity } from "./Activity";
+import { Activity, CommentaryBubble } from "./Activity";
 import { TurnChanges } from "./TurnChanges";
 import { compact } from "../usage";
 import { Icon } from "../../components/Icon";
@@ -192,7 +192,8 @@ export function TranscriptMessage({
               {m.compaction.detail && <small>{m.compaction.detail}</small>}
             </div>
           )}
-          {m.role === "assistant" && (
+          {m.progressBeforeSteer && !trajectory && <CommentaryBubble text={m.text} />}
+          {m.role === "assistant" && !m.progressBeforeSteer && (
             <Activity
               message={m}
               running={running}

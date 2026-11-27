@@ -1,4 +1,5 @@
 import { commandPrograms } from "./command-programs.ts";
+import { isRunReply } from "../shared/workspace.ts";
 import type { Desk, TokenBreakdown } from "../shared/workspace.ts";
 import type { InsightDay, InsightsData } from "../shared/insights.ts";
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -31,7 +32,7 @@ export function insightsView(desk: Desk): InsightsData {
         timedRuns = 0,
         datedTokens = 0;
       for (const message of session.messages) {
-        if (message.role !== "assistant") continue;
+        if (!isRunReply(message)) continue;
         const when =
           message.finishedAt ?? message.startedAt ?? message.createdAt;
         const entry = when !== undefined ? bucket(when) : undefined;
@@ -109,9 +110,7 @@ export function insightsView(desk: Desk): InsightsData {
         seconds = sum(sample.seconds);
         toolSeconds = sample.seconds[2] || 0;
         toolRunSeconds = Math.min(seconds, toolSeconds);
-        timedRuns = session.messages.filter(
-          (m) => m.role === "assistant",
-        ).length;
+        timedRuns = session.messages.filter(isRunReply).length;
         if (sample.skill) bump(skills, sample.skill);
         if (session.updatedAt !== undefined) {
           const entry = bucket(session.updatedAt);
@@ -132,7 +131,7 @@ export function insightsView(desk: Desk): InsightsData {
         model: session.model || "CLI 默认",
         sample: !!sample,
         turns: session.messages.filter((m) => m.role === "user").length,
-        steps: session.messages.filter((m) => m.role === "assistant").length,
+        steps: session.messages.filter(isRunReply).length,
         tools,
         commands,
         skills,

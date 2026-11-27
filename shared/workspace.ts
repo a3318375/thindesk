@@ -24,6 +24,8 @@ export type SubagentTask = {
 export type ActivityEntry = {
   id: string;
   kind: "commentary" | "reasoning" | "tool" | "plan" | "subagent" | "question";
+  /** Keep earlier commentary in the activity log after the conversation moves on. */
+  beforeSteer?: boolean;
   questions?: AgentQuestion[];
   subagent?: SubagentTask;
   label: string;
@@ -48,6 +50,8 @@ export type Message = {
   interruptedTextPrefix?: string;
   questionReplies?: Record<string, AgentResponse & { promptText?: string }>;
   steered?: boolean;
+  /** ID of the accepted user input immediately following this saved assistant progress. */
+  progressBeforeSteer?: string;
   compaction?: { status: "running" | "complete" | "error"; detail?: string };
   runId?: string;
   runBaseline?: TokenBreakdown | null;
@@ -153,11 +157,19 @@ export const emptyDesk: Desk = {
 export const messageCountOf = (session: Session) =>
   session.messageCount ?? session.messages.length;
 
+export const isRunReply = (message: Message) =>
+  message.role === "assistant" && !message.progressBeforeSteer;
+
+export const liveCommentary = (entries: ActivityEntry[]) =>
+  entries.findLast(entry => entry.kind === "commentary" && !entry.beforeSteer && entry.text?.trim())?.text;
+
 export const workspaceName = (desk: Desk, path: string) =>
   desk.workspaceNames?.[path] ||
   (path === "/" ? "主目录" : path.split("/").pop() || path);
 
-export function messageBody(message: Message) {
+export function messageBody(
+  message: Pick<Message, "text" | "runStatus" | "runError" | "interruptedTextPrefix" | "activity" | "questionReplies">,
+) {
   const notice =
     message.runStatus === "cancelled" ? "已停止生成。" : message.runError;
   let body = notice && message.text.endsWith(notice)

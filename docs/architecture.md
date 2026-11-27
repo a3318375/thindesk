@@ -96,7 +96,9 @@ worker 收尾时把助手正文链接到的临时 PNG、JPEG、GIF 和 WebP 原�
 
 ThinDesk 启动 Codex app-server 的进程参数启用 `features.multi_agent_v2`。`server/codex-subagents.ts` 将父线程的 `collabAgentToolCall` 与 `subAgentActivity` 按子线程 ID 归并到本轮 activity，区分派发状态和子线程结果。模型和强度分别保留请求值与实际值。工作台流只发卡片摘要，展开时从单条消息接口读取完整委托和结果。重新打开会话沿用同一份持久化记录。
 
-Codex 异步选择题由 agentMessage 的 delivery 和 questions 识别。选择卡随消息保存，回复与入队在同一事务提交。原轮仍在执行时可作为补充，原轮已结束时可续聊。消息卡接管对应的提问正文，已答回执仅显示选择。Codex 接受本轮补充后，清除被打断的未完成回复片段。
+Codex 异步选择题由 agentMessage 的 delivery 和 questions 识别。选择卡随消息保存，回复与入队在同一事务提交。原轮仍在执行时可作为补充，原轮已结束时可续聊。消息卡接管对应的提问正文，已答回执仅显示选择。提交卡片答案时，被打断的半截正文从后续输出移除。
+
+Codex 和 Pi 在向运行器交付本轮补充前记录当前分段的公开回复文字。运行器确认接收后，worker 把文字与回执一起保存。服务端在同一事务中将这段助手文字、插队的用户消息依次插在活动回复前，并从队列移除已接收的补充。助手进度行通过 `progressBeforeSteer` 关联用户消息，运行 ID、工具记录、耗时和用量仍属于原运行回复。没有公开文字时直接插入用户消息。旧记录缺少分段回执时沿用已存顺序。
 
 Codex 的 requestUserInput、命令／文件／权限审批请求映射到 AgentRequest。restricted 模式采用 on-request，完全权限保持 never；显式权限申请仍由协议决定。为使默认模式可主动提问，运行器启用本机 CLI 的 features.default_mode_request_user_input。Pi 加载项目内 ask_user 扩展，转发 select／input／editor／confirm；Pi 原生并无与 Codex 完全相同的沙箱审批体系，不模拟一个。
 

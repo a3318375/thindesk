@@ -2,6 +2,7 @@ import { sessionVersions } from "./desk-store.ts";
 import { fileChangeStats } from "../shared/activities.ts";
 import { createHash } from "node:crypto";
 import type { ActivityEntry, Desk, Session } from "../shared/workspace.ts";
+import { isRunReply } from "../shared/workspace.ts";
 
 function activityView(activity: ActivityEntry): ActivityEntry {
   const { output, ...entry } = activity;
@@ -44,9 +45,7 @@ export function sessionSummary(session: Session): Session {
     messageCount: session.messages.length,
     turnCount: session.messages.filter((message) => message.role === "user")
       .length,
-    stepCount: session.messages.filter(
-      (message) => message.role === "assistant",
-    ).length,
+    stepCount: session.messages.filter(isRunReply).length,
     pendingApproval: session.messages.some(
       (message) => message.approval === "pending" || message.requests?.some(request => request.status === "pending"),
     ),

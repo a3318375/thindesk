@@ -32,6 +32,19 @@ for await (const line of createInterface({ input: process.stdin })) {
   else if(request.type === "steer"){
     if(request.message.includes("不能插队")){emit({id:request.id,type:"response",command:"steer",success:false,error:"cannot steer"});continue;}
     respond({disposition:"queued"});
+    if (request.message === "插队问题二") {
+      // Pi can finish the previous tool preamble after acknowledging the new input.
+      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", content: [{ type: "text", text: "正在检查第一个问题。迟到的旧文字" }] } });
+      emit({ type: "message_start", message: { role: "assistant" } });
+      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", content: [{ type: "text", text: "正在检查第二个问题。" }] } });
+      continue;
+    }
+    if (request.message === "插队问题三") {
+      emit({ type: "message_start", message: { role: "assistant" } });
+      emit({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "三个问题的最终回答。" }] } });
+      emit({ type: "agent_settled", aborted: false });
+      continue;
+    }
     setTimeout(()=>{
       emit({type:"message_start",message:{role:"assistant"}});
       emit({type:"message_end",message:{role:"assistant",content:[{type:"text",text:"Pi 测试回复 · 本轮补充："+request.message}]}});
@@ -46,6 +59,11 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
   else if (request.type === "prompt") {
     respond({ disposition: "started" });
+    if (request.message === "连续插队测试") {
+      emit({ type: "message_start", message: { role: "assistant" } });
+      emit({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "正在检查第一个问题。" } });
+      continue;
+    }
     if (request.message === "原生提问测试" || request.message === "原生审批测试") {
       emit({ type: "extension_ui_request", id: "pi-question", method: request.message === "原生审批测试" ? "confirm" : "select", title: "选择数据库", options: ["SQLite", "PostgreSQL"], message: "请确认是否继续" });
       continue;

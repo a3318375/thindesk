@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { agents } from "./agents.ts";
 import { fileChangeStats } from "../shared/activities.ts";
 import type { ActivityEntry } from "../shared/workspace.ts";
-import type { AgentTurnOptions, AgentControl, SteerInput } from "./agent-turn.ts";
+import { steerProgress, type AgentTurnOptions, type AgentControl, type SteerCallback, type SteerInput } from "./agent-turn.ts";
 
 export function runPi(o: AgentTurnOptions) {
   const binary =
@@ -33,7 +33,6 @@ export function runPi(o: AgentTurnOptions) {
   let closed = false,
     cancelled = false,
     buffer = "",
-    completed = "",
     partial = "",
     notice = "",
     temp = "";
@@ -42,6 +41,9 @@ export function runPi(o: AgentTurnOptions) {
   const activity = new Map<string, ActivityEntry>();
   const steering = new Map<string, (accepted: boolean, note?: string) => void>();
   let messageIndex = 0;
+  let steeredThrough = -1;
+  const completed = new Map<number, string>();
+  const replyText = () => [...completed.values(), partial].filter(Boolean).join("\n\n");
   const send = (message: object) => {
     if (!closed && !child.stdin.destroyed)
       child.stdin.write(JSON.stringify(message) + "\n");
@@ -169,8 +171,10 @@ export function runPi(o: AgentTurnOptions) {
           event.type === "message_update" &&
           event.assistantMessageEvent?.type === "text_delta"
         ) {
-          partial += event.assistantMessageEvent.delta;
-          o.onText(completed + partial);
+          if (messageIndex > steeredThrough) {
+            partial += event.assistantMessageEvent.delta;
+            o.onText(replyText());
+          }
         } else if (
           event.type === "message_update" &&
           event.assistantMessageEvent?.type === "thinking_delta"
@@ -203,13 +207,14 @@ export function runPi(o: AgentTurnOptions) {
             activity.set(id, {
               id,
               kind: "commentary",
+              ...(messageIndex <= steeredThrough && { beforeSteer: true }),
               label: text.split("\n", 1)[0].slice(0, 100),
               text,
             });
             o.onActivity([...activity.values()]);
-          } else completed += text + (text ? "\n\n" : "");
+          } else if (messageIndex > steeredThrough && text) completed.set(messageIndex, text);
           partial = "";
-          o.onText(completed.trimEnd());
+          o.onText(replyText().trimEnd());
           if (event.message.errorMessage) notice = event.message.errorMessage;
         } else if (
           event.type === "tool_execution_start" ||
@@ -322,7 +327,7 @@ export function runPi(o: AgentTurnOptions) {
     timer = setTimeout(() => finish(), 3000);
   };
   const control: AgentControl = Object.assign(stop, {
-    steer(input: SteerInput, done: (accepted: boolean, note?: string) => void) {
+    steer(input: SteerInput, done: SteerCallback) {
       if (closed || cancelled) return done(false, "本轮已结束");
       const id = "steer-" + input.id;
       let message = input.text;
@@ -338,7 +343,23 @@ export function runPi(o: AgentTurnOptions) {
           message += "\n附件 " + file.name + " 的本地路径：" + path;
         }
       }
-      steering.set(id, done);
+      // The RPC acknowledgement can arrive while Pi is already emitting its next message.
+      const boundary = messageIndex;
+      const progress = steerProgress(replyText(), [...activity.values()]);
+      steering.set(id, (accepted, note) => {
+        if (accepted) {
+          for (let index = steeredThrough + 1; index <= boundary; index++) {
+            completed.delete(index);
+            const entry = activity.get("pi-commentary-" + index);
+            if (entry) activity.set(entry.id, { ...entry, beforeSteer: true });
+          }
+          steeredThrough = boundary;
+          if (messageIndex <= boundary) partial = "";
+          o.onActivity([...activity.values()]);
+          o.onText(replyText());
+        }
+        done(accepted, note, progress);
+      });
       send({ id, type: "steer", message, images });
     },
   });
