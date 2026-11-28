@@ -23,7 +23,7 @@ export {
   type ApprovalCardAnswers,
 } from "./components/agents/approval-card";
 export { TodoList } from "./components/agents/todo-list";
-export { AgentActivity } from "./components/agents/agent-activity";
+export { AgentActivity, type AgentActivityStep } from "./components/agents/agent-activity";
 export { PromptInput } from "./components/agents/prompt-input";
 export { Button as MotionButton } from "./components/motion/button";
 export { PercentIndicator } from "./components/motion/loader";

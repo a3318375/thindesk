@@ -1338,6 +1338,11 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     const preview = page.locator('[data-slot="live-commentary"]');
     await preview.getByText("我会先检查项目，再运行构建。", { exact: true }).waitFor();
     assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    const steps = activity.locator('[data-slot="activity-preview"]');
+    await steps.locator('[data-status="complete"]').filter({ hasText: "读取 SKILL.md" }).waitFor();
+    await steps.locator('[data-status="active"]').filter({ hasText: "构建项目" }).waitFor();
+    assert.equal(await steps.getByRole("listitem").count(), 5);
+    assert.doesNotMatch(await steps.innerText(), /\/bin\/bash|\/demo\/|项目说明|README/);
     assert.equal(await activity.locator(".beui-text-shimmer").evaluate(element => [getComputedStyle(element).animationName, getComputedStyle(element, "::before").animationName].some(name => name !== "none")), true);
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await activity.locator(".beui-text-shimmer").evaluate(element => getComputedStyle(element).animationName), "none");
@@ -1347,6 +1352,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     assert.equal(await page.locator('[data-slot="code-diff"]').count(), 0);
     await page.locator(".assistantMessage .markdown").filter({ hasText: /测试回复/ }).waitFor();
     assert.equal(await preview.count(), 0);
+    assert.equal(await steps.count(), 0);
     const sid = new URL(page.url()).hash.slice(1);
     const response = await ctx.request.get(url + "/api/desk?view=workspace&session=" + sid);
     const message = (await response.json()).sessions.find(session => session.id === sid).messages.at(-1);
@@ -1393,7 +1399,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     await activity.getByText("我会先检查项目，再运行构建。", { exact: true }).waitFor();
     if (agent === "codex") {
       await activity.getByText("已完成 2/2 步", { exact: true }).waitFor({ state: "attached" });
-      assert.match(await summary.innerText(), /3 步.*1 个文件变更/);
+      assert.match(await summary.innerText(), /8 步.*1 个文件变更/);
       const diff = activity.getByRole("button", { name: /修改文件/ }); await diff.click();
       await page.getByRole("dialog").locator('[data-slot="code-diff"]').getByText("const ready = true;", { exact: true }).waitFor();
       await page.keyboard.press("Escape");
@@ -1495,6 +1501,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 工具执行期间增量显�
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const activity = page.locator('[data-slot="run-activity"]');
     await activity.locator(':scope > div > button[aria-controls]').click();
+    assert.equal(await activity.locator('[data-slot="activity-preview"]').count(), 0);
     await activity.getByRole("button", { name: agent === "codex" ? "npm run build" : /bash.*npm run build/ }).click();
     const terminal = activity.locator('[data-slot="terminal-block"]');
     await terminal.getByText("正在检查依赖…", { exact: true }).waitFor();
@@ -1754,6 +1761,14 @@ for (const mobile of [false, true]) test(`个人助手从历史位置${mobile ? 
     await page.getByText("我会先检查项目，再运行构建。", { exact: true }).first().waitFor();
     await atBottom();
     await page.locator(".assistantMessage").last().getByText(/^测试回复/).first().waitFor();
+    await atBottom();
+    // A scroll queued at the old bottom may arrive before the resize observer sees new content.
+    await viewport.evaluate(el => {
+      el.querySelector('[role="log"]').lastElementChild.style.paddingBottom = "120px";
+      el.dispatchEvent(new Event("scroll"));
+    });
+    await atBottom();
+    await viewport.evaluate(el => el.querySelector('[role="log"]').lastElementChild.style.removeProperty("padding-bottom"));
     await atBottom();
     const previousHeight = await viewport.evaluate(el => el.clientHeight);
     await input.fill("第一行\n第二行\n第三行\n第四行");

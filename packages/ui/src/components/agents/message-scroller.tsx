@@ -32,6 +32,17 @@ export type MessageScrollerMessages = typeof messageScrollerMessages;
 const PREVIEW_TITLE_LENGTH = 56;
 const PREVIEW_DESCRIPTION_LENGTH = 88;
 
+function scrollPosition(viewport: HTMLElement) {
+  return { top: viewport.scrollTop, content: viewport.scrollHeight, height: viewport.clientHeight };
+}
+
+function upwardScroll(previous: ReturnType<typeof scrollPosition>, current: ReturnType<typeof scrollPosition>) {
+  // Content can shrink before the composer grows. Either resize can clamp the
+  // old offset before the browser delivers a scroll event for the pair.
+  const smallestEnd = Math.max(0, Math.min(previous.content, current.content) - Math.max(previous.height, current.height));
+  return Math.min(previous.top, smallestEnd) - current.top;
+}
+
 function truncateMessageText(text: string, limit: number) {
   if (text.length <= limit) return text;
   const excerpt = text.slice(0, limit);
@@ -155,6 +166,7 @@ export function MessageScroller({
   const contentRef = useRef<HTMLDivElement>(null);
   const followingRef = useRef(followOutput);
   const programmaticScrollRef = useRef(false);
+  const previousScroll = useRef<ReturnType<typeof scrollPosition> | null>(null);
   const scrollTimerRef = useRef<number | undefined>(undefined);
   const frameRef = useRef<number | undefined>(undefined);
   const railFrameRef = useRef<number | undefined>(undefined);
@@ -315,16 +327,19 @@ export function MessageScroller({
     const viewport = viewportRef.current;
     if (!viewport) return;
 
-    programmaticScrollRef.current = true;
+    programmaticScrollRef.current = behavior === "smooth";
     if (typeof viewport.scrollTo === "function") {
       viewport.scrollTo({ top: viewport.scrollHeight, behavior });
     } else {
       viewport.scrollTop = viewport.scrollHeight;
     }
+    previousScroll.current = scrollPosition(viewport);
     if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
-    scrollTimerRef.current = window.setTimeout(() => {
-      programmaticScrollRef.current = false;
-    }, behavior === "smooth" ? 320 : 0);
+    if (behavior === "smooth") {
+      scrollTimerRef.current = window.setTimeout(() => {
+        programmaticScrollRef.current = false;
+      }, 320);
+    }
   }, []);
 
   useImperativeHandle(controlsRef, () => ({
@@ -339,16 +354,23 @@ export function MessageScroller({
 
   const handleScroll = useCallback(() => {
     const viewport = viewportRef.current;
-    if (!viewport || programmaticScrollRef.current) return;
+    if (!viewport) return;
 
-    const distance =
-      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-    setFollowing(distance <= followThreshold);
+    const current = scrollPosition(viewport);
+    const previous = previousScroll.current;
+    previousScroll.current = current;
+    if (programmaticScrollRef.current) return;
+
+    // A queued scroll can arrive after the transcript or composer changes height.
+    // Allow the resize observer to restore the live edge unless the reader moved up.
+    if (current.content - current.height - current.top <= followThreshold) setFollowing(true);
+    else if (!previous || upwardScroll(previous, current) > 1) setFollowing(false);
     updateActiveRailItem();
   }, [followThreshold, setFollowing, updateActiveRailItem]);
 
   const leaveLiveEdge = useCallback(() => {
     programmaticScrollRef.current = false;
+    previousScroll.current = null;
   }, []);
 
   useLayoutEffect(() => {
@@ -362,56 +384,55 @@ export function MessageScroller({
   }, [followOutput, scrollToEnd]);
 
   useEffect(() => {
-    const content = contentRef.current;
-    const viewport = viewportRef.current;
-    if (!content || !viewport || typeof ResizeObserver === "undefined") return;
-
-    const observer = new ResizeObserver(() => {
-      scheduleRailSync();
-      if (!followOutput || !followingRef.current) return;
-      scrollToEnd(reduce || !smooth ? "auto" : "smooth");
-    });
-    observer.observe(content);
-    observer.observe(viewport);
-
-    return () => observer.disconnect();
-  }, [followOutput, reduce, scheduleRailSync, scrollToEnd, smooth]);
-
-  useEffect(() => {
     if (navigation !== "rail") {
       railTargetsRef.current.clear();
       setRailItems([]);
       setRailOverflowing(false);
-      return;
     }
-
     const content = contentRef.current;
     const viewport = viewportRef.current;
     if (!content || !viewport) return;
+
+    const behavior = reduce || !smooth ? "auto" : "smooth";
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      scheduleRailSync();
+      if (!followOutput || !followingRef.current) return;
+      // A reader can scroll up before their scroll event is delivered.
+      const previous = previousScroll.current;
+      if (!programmaticScrollRef.current && previous && upwardScroll(previous, scrollPosition(viewport)) > followThreshold) {
+        setFollowing(false);
+        return;
+      }
+      scrollToEnd(behavior);
+    });
+    observer?.observe(content);
+    observer?.observe(viewport);
 
     scheduleRailSync();
     const mutationObserver =
       typeof MutationObserver === "undefined"
         ? null
-        : new MutationObserver(scheduleRailSync);
+        : new MutationObserver(records => {
+            scheduleRailSync();
+            // A new server page can remove old messages and append the reply in one commit.
+            // Restore the live edge before a scroll event from that removal is delivered.
+            if (followOutput && followingRef.current && records.some(record =>
+              record.type === "childList" && record.target instanceof HTMLElement &&
+              record.target.dataset.slot === "message-group")) {
+              scrollToEnd(behavior);
+            }
+          });
     mutationObserver?.observe(content, {
       childList: true,
-      characterData: true,
+      characterData: navigation === "rail",
       subtree: true,
     });
 
-    const resizeObserver =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(scheduleRailSync);
-    resizeObserver?.observe(content);
-    resizeObserver?.observe(viewport);
-
     return () => {
       mutationObserver?.disconnect();
-      resizeObserver?.disconnect();
+      observer?.disconnect();
     };
-  }, [navigation, scheduleRailSync]);
+  }, [followOutput, followThreshold, navigation, reduce, scheduleRailSync, scrollToEnd, setFollowing, smooth]);
 
   useEffect(
     () => () => {

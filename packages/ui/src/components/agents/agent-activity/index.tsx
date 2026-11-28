@@ -146,6 +146,7 @@ function getSummary(
 
 export function AgentActivity({
   items,
+  previewSteps,
   contentType: initialContentType,
   status = "working",
   duration = 0,
@@ -215,6 +216,9 @@ export function AgentActivity({
   };
 
   const liveLabel = activeLabel ?? getActiveLabel(contentType, t);
+  const workingHeader = working && (renderWorkingStatus
+    ? renderWorkingStatus({ label: liveLabel, duration })
+    : <ThinkingShimmer>{liveLabel}</ThinkingShimmer>);
   const completedSummary = summary ?? getSummary(contentType, items, duration, t);
   const maskImage = capped
     ? working
@@ -235,9 +239,7 @@ export function AgentActivity({
           role="status"
           className="flex h-7 min-w-0 items-center text-muted-foreground"
         >
-          {renderWorkingStatus
-            ? renderWorkingStatus({ label: liveLabel, duration })
-            : <ThinkingShimmer>{liveLabel}</ThinkingShimmer>}
+          {workingHeader}
         </div>
       ) : (
         <button
@@ -246,10 +248,13 @@ export function AgentActivity({
           aria-expanded={expanded}
           aria-controls={contentId}
           onClick={toggle}
-          className="group flex h-7 min-w-0 items-center gap-1.5 rounded-md text-left font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className={cn(
+            "group flex h-7 min-w-0 items-center gap-1.5 rounded-md text-left font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+            working && renderWorkingStatus && "w-full",
+          )}
         >
-          <span className="truncate">
-            {working ? <ThinkingShimmer>{liveLabel}</ThinkingShimmer> : renderCompletedStatus
+          <span className={cn("truncate", working && renderWorkingStatus && "flex flex-1 items-center gap-2")}>
+            {working ? workingHeader : renderCompletedStatus
               ? renderCompletedStatus({ summary: completedSummary, duration })
               : completedSummary}
           </span>
@@ -264,6 +269,11 @@ export function AgentActivity({
         </button>
       )}
 
+      {working && !expanded && !!previewSteps?.length && (
+        <ol data-slot="activity-preview" aria-labelledby={triggerId} className="ms-2 border-s border-border ps-2.5">
+          {previewSteps.map(step => <li key={step.id}><ActivityRow item={step} t={t} /></li>)}
+        </ol>
+      )}
       <AgentDisclosure
         id={contentId}
         role="region"

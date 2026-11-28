@@ -1,6 +1,7 @@
 import {
   Check,
   Circle,
+  CircleAlert,
   FileText,
   Globe2,
   ImageIcon,
@@ -27,21 +28,24 @@ import type {
 
 function StepRow({ item }: { item: AgentActivityStep }) {
   const state = item.status ?? "complete";
+  const reduce = useReducedMotion();
 
   return (
-    <div className="flex min-h-7 items-start gap-2.5 rounded-md px-1.5 py-1">
+    <div data-status={state} className="flex min-h-7 items-start gap-2.5 rounded-md px-1.5 py-1">
       <span
         aria-hidden="true"
         className="mt-0.5 grid size-4 shrink-0 place-items-center text-muted-foreground/70"
       >
         {state === "complete" ? (
           <Check className="size-4" strokeWidth={1.8} />
+        ) : state === "error" ? (
+          <CircleAlert className="size-4 text-destructive" />
         ) : state === "active" ? (
           <span className="relative grid size-3 place-items-center">
             <motion.span
               className="absolute inset-0 rounded-full bg-foreground/10"
-              animate={{ opacity: [0.35, 0.8, 0.35] }}
-              transition={{ duration: 1.5, repeat: Number.POSITIVE_INFINITY }}
+              animate={{ opacity: reduce ? 0.5 : [0.35, 0.8, 0.35] }}
+              transition={reduce ? { duration: 0 } : { duration: 1.5, repeat: Number.POSITIVE_INFINITY }}
             />
             <span className="size-1.5 rounded-full bg-foreground/60" />
           </span>

@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PencilLine } from "lucide-react";
 import { DiffDrawer } from "./DiffDrawer";
-import { ToolResult } from "@thindesk/ui";
-import { AgentActivity, MessageBubble, MessageBubbleContent, ThinkingShimmer, TodoList } from "@thindesk/ui";
+import { AgentActivity, type AgentActivityStep, MessageBubble, MessageBubbleContent, ThinkingShimmer, TodoList, ToolResult } from "@thindesk/ui";
 import { Button } from "../../components/ui";
 import { ToolOutput } from "./ToolOutput";
 import { MessageMarkdown } from "./MessageMarkdown";
+import { activityStepLabel, recentToolSteps } from "./activityPreview";
 import { liveCommentary, type ActivityEntry, type Message } from "../../../../shared/workspace";
 
 export function CommentaryBubble({ text, live = false }: { text: string; live?: boolean }) {
@@ -127,6 +127,25 @@ function durationLabel(seconds?: number) {
     ? value + " 秒"
     : Math.floor(value / 60) + " 分 " + (value % 60) + " 秒";
 }
+
+function previewStep(entry: ActivityEntry): AgentActivityStep {
+  const status = entry.status === "running" ? "active" : entry.status ?? "pending";
+  const stateLabel = { active: "执行中", complete: "已完成", error: "执行失败", pending: "状态未知" }[status];
+  const label = activityStepLabel(entry);
+  return {
+    id: entry.id,
+    type: "step",
+    status,
+    label: (
+      <span className="line-clamp-2 wrap-anywhere" title={entry.target || label}>
+        <span className="sr-only">{stateLabel} </span>
+        {label}
+      </span>
+    ),
+    meta: status === "error" ? <span className="text-destructive">失败</span> : undefined,
+  };
+}
+
 export function Activity({
   message,
   running,
@@ -192,6 +211,11 @@ export function Activity({
     : running
       ? "running"
       : message.runStatus || "complete";
+  const showPreview = status === "running" && !open && !hidden && showLiveCommentary;
+  const previewSteps = useMemo(
+    () => showPreview ? recentToolSteps(message.activity ?? []).map(previewStep) : [],
+    [showPreview, message.activity],
+  );
   if ((hidden || !entries.length) && !running)
     return (
       <>
@@ -205,7 +229,7 @@ export function Activity({
         ? "等待你的回答"
         : "等待授权"
       : running
-        ? "正在处理"
+        ? "正在工作"
         : status === "error"
           ? "执行失败"
           : status === "cancelled"
@@ -218,9 +242,16 @@ export function Activity({
   const fileCount = new Set(
     entries.flatMap((entry) => entry.files?.map((f) => f.path) || []),
   ).size;
+  const elapsedLabel = durationLabel(elapsed);
+  const workingStatus = (
+    <>
+      <ThinkingShimmer>{statusLabel}</ThinkingShimmer>
+      {elapsedLabel && <span role="timer" aria-live="off" className="ms-auto shrink-0 text-xs font-normal tabular-nums">{elapsedLabel}</span>}
+    </>
+  );
   const detail = [
     statusLabel,
-    durationLabel(elapsed),
+    elapsedLabel,
     steps ? steps + " 步" : "",
     fileCount ? fileCount + " 个文件变更" : "",
   ]
@@ -230,31 +261,29 @@ export function Activity({
     <>
       <div className="messageActivity w-full" data-slot="run-activity">
         {hidden || !entries.length ? (
-          <span role="status" className="text-sm text-muted-foreground">
-            {status === "running" ? (
-              <ThinkingShimmer>{statusLabel}</ThinkingShimmer>
-            ) : (
-              statusLabel
-            )}
+          <span role="status" className="flex min-h-7 items-center text-sm text-muted-foreground">
+            {status === "running" ? workingStatus : statusLabel}
           </span>
         ) : (
           <AgentActivity
             status={status === "running" ? "working" : "complete"}
-            activeLabel={detail}
+            activeLabel={statusLabel}
+            renderWorkingStatus={() => workingStatus}
+            previewSteps={previewSteps}
             summary={detail}
             open={open}
             onOpenChange={setOpen}
-            items={entries.map((entry) => ({
+            items={open ? entries.map((entry) => ({
               id: entry.id,
               type: "text",
-              content: open ? (
+              content: (
                 <ActivityContent
                   entry={entry}
                   message={message}
                   running={running}
                 />
-              ) : null,
-            }))}
+              ),
+            })) : []}
           />
         )}
       </div>

@@ -190,7 +190,7 @@ export function Thread({
         label="对话记录"
         navigationLabel="跳转到消息"
         busy={session.running}
-        viewportClassName="messages px-3 py-5 sm:px-5 [overflow-anchor:auto]"
+        viewportClassName={`messages px-3 py-5 sm:px-5 ${pinned ? "[overflow-anchor:none]" : "[overflow-anchor:auto]"}`}
         contentClassName="mx-auto min-h-full w-full max-w-3xl"
         contentProps={{ "aria-live": session.running ? "off" : "polite" }}
         onFollowChange={setPinned}

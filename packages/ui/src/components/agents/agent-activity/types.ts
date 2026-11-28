@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { AgentActivityMessages } from "./messages";
 
 export type AgentActivityStatus = "working" | "complete";
-export type AgentStepStatus = "pending" | "active" | "complete";
+export type AgentStepStatus = "pending" | "active" | "complete" | "error";
 
 export interface AgentActivityStep {
   id: string;
@@ -72,17 +72,19 @@ export type AgentActivityContentType = AgentActivityItem["type"] | "mixed";
 export interface AgentActivityProps {
   /** Chronological activity entries. Append or update items as events stream. */
   items: AgentActivityItem[];
+  /** Short steps to keep visible while a working disclosure is collapsed. */
+  previewSteps?: AgentActivityStep[];
   /** Expected activity kind before the first streamed item arrives. */
   contentType?: AgentActivityContentType;
-  /** Current run phase. Active runs always stay expanded. */
+  /** Current run phase. Uncontrolled active runs stay expanded. */
   status?: AgentActivityStatus;
   /** Elapsed run time, in seconds. Used by the step-only summary. */
   duration?: number;
-  /** Controlled expanded state used after the run completes. */
+  /** Controlled disclosure state for working and completed runs. */
   open?: boolean;
   /** Initial expanded state used after the run completes. */
   defaultOpen?: boolean;
-  /** Called when the completed activity disclosure changes state. */
+  /** Called when the activity disclosure changes state. */
   onOpenChange?: (open: boolean) => void;
   /** Collapse the disclosure when status changes from working to complete. */
   collapseOnComplete?: boolean;

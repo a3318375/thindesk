@@ -81,6 +81,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (activityTest) {
       emit({ type: "message_start", message: { role: "assistant" } });
       emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", content: [{ type: "text", text: "我会先检查项目，再运行构建。" }, { type: "toolCall", id: "build" }] } });
+      for (const file of ["README.md", "SKILL.md", "Activity.tsx", "codex.ts", "pi.ts"]) {
+        emit({ type: "tool_execution_start", toolCallId: "read-" + file, toolName: "read", args: { path: "/demo/" + file } });
+        emit({ type: "tool_execution_end", toolCallId: "read-" + file, toolName: "read", result: { content: [{ type: "text", text: "项目说明" }] } });
+      }
       emit({ type: "tool_execution_start", toolCallId: "build", toolName: "bash", args: { command: "npm run build" } });
       setTimeout(() => emit({ type: "tool_execution_update", toolCallId: "build", toolName: "bash", args: { command: "npm run build" }, partialResult: { content: [{ type: "text", text: "正在检查依赖…\n" }] } }), 200);
     }

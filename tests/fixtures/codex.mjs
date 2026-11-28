@@ -166,6 +166,9 @@ for await (const line of createInterface({ input: process.stdin })) {
       emit({ method: "item/started", params: { threadId, turnId, item: { id: "note", type: "agentMessage", phase: "commentary", text: "" } } });
       emit({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "note", delta: "我会先检查项目，再运行构建。" } });
       emit({ method: "item/completed", params: { threadId, turnId, item: { id: "note", type: "agentMessage", phase: "commentary", text: "我会先检查项目，再运行构建。" } } });
+      for (const file of ["README.md", "SKILL.md", "Activity.tsx", "codex.ts", "pi.ts"]) {
+        emit({ method: "item/completed", params: { threadId, turnId, item: { id: "read-" + file, type: "commandExecution", command: "/bin/bash -lc 'cat /demo/" + file + "'", status: "completed", exitCode: 0, aggregatedOutput: "项目说明" } } });
+      }
       emit({ method: "item/started", params: { threadId, turnId, item: { id: "build", type: "commandExecution", command: "npm run build", status: "inProgress" } } });
       setTimeout(() => emit({ method: "item/commandExecution/outputDelta", params: { threadId, turnId, itemId: "build", delta: "正在检查依赖…\n" } }), 200);
     }
