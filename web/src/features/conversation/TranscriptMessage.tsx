@@ -88,7 +88,7 @@ type Props = {
   recover?: (action: "retry-turn" | "continue-turn") => Promise<void>;
   turnUsage?: { tokens: number; cached: number };
   context?: () => void;
-  source?: string;
+  personal: boolean;
   branch?: () => void;
   answer: (id: string, approved: boolean) => void;
 };
@@ -107,7 +107,7 @@ export function TranscriptMessage({
   turnUsage,
   context,
   branch,
-  source,
+  personal,
   answer,
 }: Props) {
   const tr = useText();
@@ -148,14 +148,18 @@ export function TranscriptMessage({
         }
         data-message-id={m.id}
       >
-        <MessageAvatar>{m.role === "user" ? <User /> : <Bot />}</MessageAvatar>
+        {personal && (
+          <MessageAvatar>{m.role === "user" ? <User /> : <Bot />}</MessageAvatar>
+        )}
         <MessageContent
           className={m.role === "assistant" ? "gap-3" : undefined}
         >
-          <MessageHeader>
-            <span>{m.role === "user" ? tr("用户") : tr("助手")}</span>
-            <Clock at={timestamp} />
-          </MessageHeader>
+          {personal && (
+            <MessageHeader>
+              <span>{m.role === "user" ? tr("用户") : tr("助手")}</span>
+              <Clock at={timestamp} />
+            </MessageHeader>
+          )}
           {!trajectory && m.role === "user" && (
             <>
               {!!m.attachments?.length && (
@@ -172,7 +176,7 @@ export function TranscriptMessage({
                 </MessageBubble>
               )}
               <div className="messageActions userActions">
-                {source && <small>{source === "web" ? "网页" : source}</small>}
+                {personal && <small>{m.origin && m.origin !== "web" ? m.origin : "网页"}</small>}
 
                 {m.text && <Copy text={body} />}
               </div>

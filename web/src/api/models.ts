@@ -1,13 +1,38 @@
+import { useEffect, useSyncExternalStore } from "react";
 import type { AgentModels } from "../../../shared/models";
-let catalog: Promise<AgentModels[]> | undefined;
-export function readModels() {
-  return (catalog ??= fetch("/api/models")
-    .then(async (response) => {
+
+type Catalog = { groups: AgentModels[]; loading: boolean; error: string };
+let catalog: Catalog = { groups: [], loading: false, error: "" };
+let pending: Promise<AgentModels[]> | undefined;
+const listeners = new Set<() => void>();
+function publish(next: Catalog) {
+  catalog = next;
+  listeners.forEach(listener => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export function readModels(refresh = false) {
+  if (pending) return pending;
+  if (!refresh && catalog.groups.length) return Promise.resolve(catalog.groups);
+  publish({ ...catalog, loading: true, error: "" });
+  pending = fetch(refresh ? "/api/models?refresh=1" : "/api/models")
+    .then(async response => {
       if (!response.ok) throw Error("模型列表加载失败");
-      return response.json() as Promise<AgentModels[]>;
+      const groups: AgentModels[] = await response.json();
+      publish({ groups, loading: false, error: "" });
+      return groups;
     })
-    .catch((error) => {
-      catalog = undefined;
+    .catch(error => {
+      publish({ ...catalog, loading: false, error: "无法获取模型，请重试" });
       throw error;
-    }));
+    })
+    .finally(() => { pending = undefined; });
+  return pending;
+}
+export function useModels() {
+  const snapshot = useSyncExternalStore(subscribe, () => catalog);
+  useEffect(() => { void readModels().catch(() => {}); }, []);
+  return snapshot;
 }

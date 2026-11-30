@@ -2,17 +2,16 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ImageGeneration } from "@thindesk/ui";
 import type { Components } from "react-markdown";
 import type { ElementContent } from "hast";
-import { ProjectImageViewer } from "./AttachmentViewer";
+import { AttachmentViewer, type Photo } from "./AttachmentViewer";
 import { projectImagePath } from "../../../../shared/image-path";
+import { isReplyImageLink } from "./replyImageGallery";
 import { FileLink } from "../panels/DocumentPreview";
 
 export const ProjectImageSession = createContext("");
 export const ReplyImageMessage = createContext("");
 const InsideLink = createContext(false);
 
-function useProjectImage(url: string) {
-  const session = useContext(ProjectImageSession);
-  const message = useContext(ReplyImageMessage);
+function projectImage(url: string, session: string, message: string) {
   const path = projectImagePath(url);
   if (!session || !path) return;
   const params = new URLSearchParams({ session, path });
@@ -21,24 +20,31 @@ function useProjectImage(url: string) {
   return { id: src, src, alt: path.split("/").pop()! };
 }
 
+function replyPhoto(url: string, alt: string, session: string, message: string): Photo {
+  const source = projectImage(url, session, message);
+  const src = source?.src ?? url;
+  const filename = source?.alt ?? url.split(/[?#]/)[0].split("/").pop();
+  return { id: src, src, alt: alt || filename || "图片", filename };
+}
+
 function containsImage(child: ElementContent): boolean {
   return child.type === "element" && (child.tagName === "img" || child.children.some(containsImage));
 }
 
-type ImageProps = { src: string; alt: string; size?: "compact" | "fluid"; zoomable?: boolean };
+type ImageProps = { src: string; alt: string; size?: "compact" | "fluid" };
 
-function LoadedImage({ src, alt, size, zoomable }: ImageProps) {
+function LoadedImage({ src, alt, size }: ImageProps) {
   const [dimensions, setDimensions] = useState<{
     width: number;
     height: number;
   }>();
   const [failed, setFailed] = useState(false);
-  const card = (
+  return (
     <ImageGeneration
       size={size}
       className={failed ? "[&_[role=img]]:hidden" : undefined}
       status={failed ? "error" : dimensions ? "complete" : "generating"}
-      prompt={zoomable ? undefined : alt || undefined}
+      prompt={alt || undefined}
       aspectRatio={
         dimensions ? dimensions.width / dimensions.height : undefined
       }
@@ -65,9 +71,7 @@ function LoadedImage({ src, alt, size, zoomable }: ImageProps) {
       />
     </ImageGeneration>
   );
-  return zoomable ? (
-    <ProjectImageViewer src={src} alt={alt} dimensions={dimensions}>{card}</ProjectImageViewer>
-  ) : card;
+
 }
 
 export function ChatImage(props: ImageProps) {
@@ -96,40 +100,64 @@ export function ChatImage(props: ImageProps) {
 // An image card contains block elements. Keep Markdown paragraphs valid when an
 // image is wrapped inside a Markdown link or inline formatting.
 export const imageComponents = {
+  figure: function ReplyGallery({ node, children }) {
+    const session = useContext(ProjectImageSession);
+    const message = useContext(ReplyImageMessage);
+    const images = node?.children.flatMap((child, index) => {
+      if (child.type !== "element" || child.tagName !== "img" || !child.properties.src) return [];
+      const url = String(child.properties.src);
+      const photo = replyPhoto(url, String(child.properties.alt || ""), session, message);
+      return [{ ...photo, id: index + ":" + photo.id }];
+    });
+    return images?.length ? <AttachmentViewer images={images} replyGallery /> : <figure>{children}</figure>;
+  },
   a: function ChatLink({ href, children, node, ...props }) {
-    const image = useProjectImage(href ?? "");
-    if (image) {
-      if (node?.children.some(containsImage)) return (
-        <InsideLink.Provider value={true}>
-          <a {...props} href={image.src} target="_blank" rel="noopener noreferrer">{children}</a>
-        </InsideLink.Provider>
-      );
+    const session = useContext(ProjectImageSession);
+    const message = useContext(ReplyImageMessage);
+    const linkedImage = node?.children.length === 1 && node.children[0];
+    if (linkedImage && linkedImage.type === "element" && linkedImage.tagName === "img" && linkedImage.properties.src) {
+      const photo = replyPhoto(String(linkedImage.properties.src), String(linkedImage.properties.alt || ""), session, message);
+      const original = projectImage(href ?? "", session, message);
       return (
         <div className="projectImage">
-          <ChatImage src={image.src} alt={image.alt} size="fluid" zoomable />
-          <a {...props} href={image.src} target="_blank" rel="noopener noreferrer">{children}</a>
+          <AttachmentViewer images={[photo]} replyGallery />
+          {original
+            ? <a {...props} href={original.src} target="_blank" rel="noopener noreferrer">打开链接原图</a>
+            : <FileLink {...props} href={href}>访问图片链接</FileLink>}
         </div>
       );
     }
-    return <InsideLink.Provider value={true}><FileLink {...props} href={href}>{children}</FileLink></InsideLink.Provider>;
+    const original = projectImage(href ?? "", session, message);
+    if (href && isReplyImageLink(href) && !node?.children.some(containsImage)) {
+      const photo = replyPhoto(href, String(node?.children.filter(child => child.type === "text").map(child => child.value).join("") || ""), session, message);
+      return (
+        <div className="projectImage">
+          <AttachmentViewer images={[photo]} replyGallery />
+          <a {...props} href={photo.src} target="_blank" rel="noopener noreferrer">{children}</a>
+        </div>
+      );
+    }
+    return <InsideLink.Provider value={true}>{original
+      ? <a {...props} href={original.src} target="_blank" rel="noopener noreferrer">{children}</a>
+      : <FileLink {...props} href={href}>{children}</FileLink>}</InsideLink.Provider>;
   },
   img: function MarkdownImage({ src, alt }) {
-    const image = useProjectImage(typeof src === "string" ? src : "");
+    const session = useContext(ProjectImageSession);
+    const message = useContext(ReplyImageMessage);
     const insideLink = useContext(InsideLink);
     if (typeof src !== "string" || !src) return null;
-    const card = <ChatImage src={image?.src ?? src} alt={alt ?? ""} />;
-    return image && !insideLink
-      ? <a href={image.src} target="_blank" rel="noopener noreferrer">{card}</a>
-      : card;
+    const photo = replyPhoto(src, alt ?? "", session, message);
+    if (insideLink) return <img className="linkedReplyImage" loading="lazy" src={photo.src} alt={photo.alt} />;
+    return <AttachmentViewer images={[photo]} replyGallery />;
   },
   p: ({ node, children }) => {
     const containsPreview = (child: ElementContent): boolean =>
       child.type === "element" &&
-      (child.tagName === "img" || (child.tagName === "a" && !!projectImagePath(String(child.properties.href ?? ""))) || child.children.some(containsPreview));
+      (child.tagName === "img" || (child.tagName === "a" && isReplyImageLink(String(child.properties.href ?? ""))) || child.children.some(containsPreview));
     return node?.children.some(containsPreview) ? (
       <div>{children}</div>
     ) : (
       <p>{children}</p>
     );
   },
-} satisfies Pick<Components, "a" | "img" | "p">;
+} satisfies Pick<Components, "a" | "img" | "p" | "figure">;

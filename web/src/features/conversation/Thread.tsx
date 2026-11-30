@@ -255,11 +255,7 @@ export function Thread({
                         : undefined
                     }
                     branch={branch && (() => branch(m.id))}
-                    source={
-                      session.id === PERSONAL_SESSION_ID
-                        ? m.origin || "web"
-                        : undefined
-                    }
+                    personal={session.id === PERSONAL_SESSION_ID}
                     turnUsage={
                       index === 1 && session.sampleUsage
                         ? {

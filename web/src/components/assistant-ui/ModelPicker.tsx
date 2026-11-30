@@ -4,12 +4,11 @@ import {
   MorphPopoverContent,
 } from "@thindesk/ui";
 import {
-  ArrowLeft,
+  Search,
   Check,
   ChevronDown,
   Code2,
   Sparkles,
-  ChevronRight,
 } from "lucide-react";
 import { useEffect, useState, type RefObject, type KeyboardEvent } from "react";
 import { useAui } from "@assistant-ui/react";
@@ -18,29 +17,25 @@ import { useComposerOptions } from "../../features/conversation/AssistantProvide
 import type {
   AgentId,
   AgentModel,
-  AgentModels,
 } from "../../../../shared/models";
 
-import { readModels } from "../../api/models";
+import { useModels } from "../../api/models";
+import { ModelIcon } from "../ModelIcon";
+import { modelChoices, readVisibleModels } from "../../features/settings/modelVisibility";
 
 export function ModelPicker({
-  triggerRef,
+  triggerRef, preference,
 }: {
+  preference?: string;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { options, configure, selectionReady } = useComposerOptions();
   const aui = useAui();
-  const [groups, setGroups] = useState<AgentModels[]>([]);
+  const { groups, loading, error } = useModels();
   const [open, setOpen] = useState(false);
-  const [stage, setStage] = useState<AgentId | null>(null);
+  const [stageOverride, setStage] = useState<AgentId | null>(null);
+  const stage = stageOverride ?? options.agent;
   const [query, setQuery] = useState("");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!groups.length)
-      void readModels()
-        .then(setGroups)
-        .catch((error) => setError(String(error)));
-  }, [open, groups.length]);
   const selected = groups.find((group) => group.id === options.agent);
   const model = selected?.models.find((model) => model.id === options.model);
   const label = !selectionReady
@@ -60,20 +55,18 @@ export function ModelPicker({
     [aui, options.model],
   );
   const current = groups.find((group) => group.id === stage);
-  const models = current
-    ? current.models.filter((model) => model.id || !current.defaultModel)
-    : [];
-  if (
-    current &&
-    options.agent === stage &&
-    options.model &&
-    !models.some((model) => model.id === options.model)
-  )
+  const allowed = readVisibleModels(preference, groups)[stage];
+  const models = current?.available ? modelChoices(current) : [];
+  if (current?.available && options.agent === stage && options.model && !models.some(model => model.id === options.model))
     models.unshift({ id: options.model, name: options.model });
+  const visible = models.filter(model => allowed.includes(model.id));
+  const matches = visible.filter(model =>
+    [model.name, model.id, model.provider].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+  );
   function choose(model: AgentModel) {
     configure({
       ...options,
-      agent: stage!,
+      agent: stage,
       effort:
         stage === options.agent && model.id === options.model
           ? options.effort
@@ -143,11 +136,11 @@ export function ModelPicker({
       </MorphPopoverTrigger>
 
       <MorphPopoverContent
-        className="w-[min(18rem,calc(100vw-24px))] p-1.5"
+        className="w-[min(21rem,calc(100vw-24px))] p-2"
         radius={12}
         shadow={false}
         side="top"
-        align="start"
+        align="end"
         sideOffset={8}
       >
         <div
@@ -156,129 +149,50 @@ export function ModelPicker({
           aria-label="选择运行器和模型"
           onKeyDown={navigateMenu}
         >
-          {!stage ? (
-            <>
-              <div className="px-2.5 py-1 text-xs text-muted-foreground">
-                选择运行器
-              </div>
-              {groups.length ? (
-                groups.map((group) => (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={itemClass}
-                    key={group.id}
-                    aria-label={group.name}
-                    disabled={!group.available}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setStage(group.id);
-                    }}
-                  >
-                    {group.id === "pi" ? (
-                      <Sparkles size={16} />
-                    ) : (
-                      <Code2 size={16} />
-                    )}
-                    <span>{group.name}</span>
-                    <small className="ml-auto text-[11px]">
-                      {group.available
-                        ? group.models.length - 1 + " 个模型"
-                        : "未安装"}
-                    </small>
-                    <ChevronRight size={14} />
-                  </button>
-                ))
-              ) : (
-                <div role="status" className="menuLabel">
-                  {error || "正在读取 CLI 模型…"}
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                className={itemClass + " modelBack"}
-                aria-label="返回运行器"
-                onClick={(event) => {
+          <div className="modelRunners">
+            {groups.map(group => (
+              <button type="button" role="menuitem" key={group.id} aria-label={group.name}
+                aria-current={stage === group.id || undefined} disabled={!group.available}
+                onClick={() => { setStage(group.id); setQuery(""); }}>
+                {group.id === "pi" ? <Sparkles size={14} /> : <Code2 size={14} />}
+                {group.name}
+              </button>
+            ))}
+          </div>
+          <label className="modelFilter">
+            <Search size={15} />
+            <input autoFocus aria-label={"搜索 " + (current?.name ?? "") + " 模型"} placeholder="搜索模型…"
+              value={query} onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "ArrowDown") {
                   event.preventDefault();
+                  event.currentTarget.closest(".modelPicker")?.querySelector<HTMLElement>(".modelChoices button")?.focus();
+                } else if (event.key === "Escape") {
+                  setOpen(false);
                   setStage(null);
                   setQuery("");
-                  requestAnimationFrame(() =>
-                    document
-                      .querySelector<HTMLElement>(
-                        '.modelPicker [role="menuitem"]',
-                      )
-                      ?.focus(),
-                  );
-                }}
-              >
-                <ArrowLeft size={14} />
-                {current?.name} 模型
-              </button>
-              <input
-                className="modelSearch mx-1 my-1 h-8 shrink-0 rounded-lg border-0 bg-muted px-2 text-sm outline-none"
-                autoFocus
-                aria-label={"搜索 " + current?.name + " 模型"}
-                placeholder="搜索模型…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    setOpen(false);
-                    setStage(null);
-                    setQuery("");
-                    triggerRef.current?.focus();
-                  } else if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    event.currentTarget.parentElement
-                      ?.querySelector<HTMLElement>(
-                        ".modelChoices [role=menuitem]",
-                      )
-                      ?.focus();
-                  }
-                  event.stopPropagation();
-                }}
-              />
-              <div className="modelChoices">
-                {models
-                  .filter((model) =>
-                    (model.name + model.id)
-                      .toLowerCase()
-                      .includes(query.toLowerCase()),
-                  )
-                  .map((model) => (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={itemClass + " modelOption"}
-                      key={model.id}
-                      aria-label={model.id || "默认 " + current?.name}
-                      onClick={() => choose(model)}
-                    >
-                      <span>
-                        {model.name}
-                        <small>
-                          {model.id === current?.defaultModel
-                            ? "CLI 默认"
-                            : model.provider ||
-                              (!model.id
-                                ? "CLI 默认"
-                                : model.id !== model.name
-                                  ? model.id
-                                  : "")}
-                        </small>
-                      </span>
-                      {options.agent === stage &&
-                        options.model === model.id && <Check size={14} />}
-                    </button>
-                  ))}
-              </div>
-              {current?.error && <p className="menuLabel">{current.error}</p>}
-            </>
-          )}
+                  triggerRef.current?.focus();
+                }
+                event.stopPropagation();
+              }} />
+          </label>
+          <div className="modelChoices">
+            {matches.map(model => {
+              const checked = options.agent === stage && options.model === model.id;
+              const detail = [model.provider, model.id === current?.defaultModel ? "CLI 默认" : undefined].filter(Boolean).join(" · ");
+              return (
+                <button type="button" role="menuitem" className={itemClass + " modelOption"}
+                  key={model.id} aria-current={checked || undefined} aria-label={model.id || "默认 " + current?.name}
+                  onClick={() => choose(model)}>
+                  <ModelIcon agent={stage} provider={model.provider} />
+                  <span className="modelOptionName">{model.name}{detail && <small>{detail}</small>}</span>
+                  {checked && <Check size={15} />}
+                </button>
+              );
+            })}
+            {!matches.length && <p role="status" className="menuLabel">{error || (loading ? "正在获取模型…" : !current?.available ? "运行器不可用" : query ? "没有匹配的模型" : "在「设置 → 模型」添加常用模型")}</p>}
+          </div>
+          {current?.error && <p className="menuLabel">{current.error}</p>}
         </div>
       </MorphPopoverContent>
     </MorphPopover>

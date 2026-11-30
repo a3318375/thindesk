@@ -1,4 +1,5 @@
 import { imageComponents } from "../../../features/conversation/ChatImage";
+import { rehypeReplyImageGallery } from "../../../features/conversation/replyImageGallery";
 import { remarkProjectImageTables } from "../../../features/conversation/projectImageTables";
 ("use client");
 
@@ -18,7 +19,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 const remarkPlugins = [remarkGfm, remarkMath, remarkProjectImageTables];
-const rehypePlugins = [rehypeKatex];
+const rehypePlugins = [rehypeReplyImageGallery, rehypeKatex];
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];

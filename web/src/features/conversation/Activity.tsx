@@ -1,12 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { PencilLine } from "lucide-react";
-import { DiffDrawer } from "./DiffDrawer";
-import { AgentActivity, type AgentActivityStep, MessageBubble, MessageBubbleContent, ThinkingShimmer, TodoList, ToolResult } from "@thindesk/ui";
-import { Button } from "../../components/ui";
-import { ToolOutput } from "./ToolOutput";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { MessageBubble, MessageBubbleContent, ThinkingShimmer } from "@thindesk/ui";
+import { RunLog } from "./RunLog";
 import { MessageMarkdown } from "./MessageMarkdown";
-import { activityStepLabel, recentToolSteps } from "./activityPreview";
-import { liveCommentary, type ActivityEntry, type Message } from "../../../../shared/workspace";
+import { liveCommentary, type Message } from "../../../../shared/workspace";
 
 export function CommentaryBubble({ text, live = false }: { text: string; live?: boolean }) {
   return (
@@ -16,134 +13,12 @@ export function CommentaryBubble({ text, live = false }: { text: string; live?: 
   );
 }
 
-function ToolEntry({
-  message,
-  entry,
-}: {
-  message: Message;
-  entry: ActivityEntry;
-}) {
-  const [open, setOpen] = useState(false);
-  if (entry.toolType === "diff") {
-    return (
-      <>
-        <Button
-          variant="ghost"
-          className="activityToolTrigger"
-          aria-haspopup="dialog"
-          aria-label={entry.label}
-          onClick={() => setOpen(true)}
-        >
-          <PencilLine size={14} />
-          {entry.status === "running"
-            ? "正在修改"
-            : entry.status === "error"
-              ? "修改失败"
-              : "文件变更"}{" "}
-          · {entry.label}
-        </Button>
-        {open && (
-          <DiffDrawer
-            title="文件变更"
-            message={message}
-            entries={[entry]}
-            close={() => setOpen(false)}
-          />
-        )}
-      </>
-    );
-  }
-  return (
-    <ToolResult
-      title={entry.label}
-      tool={entry.toolType === "terminal" ? "终端" : ""}
-      kind={entry.toolType === "terminal" ? "terminal" : "custom"}
-      status={
-        entry.status === "running"
-          ? "running"
-          : entry.status === "error"
-            ? "error"
-            : "success"
-      }
-      open={open}
-      onOpenChange={setOpen}
-      collapseOnComplete={false}
-      labels={{
-        running: "执行中",
-        success: "已完成",
-        error: "执行失败",
-        cancelled: "已停止",
-      }}
-    >
-      {open && <ToolOutput message={message} entry={entry} />}
-    </ToolResult>
-  );
-}
-function ActivityContent({
-  entry,
-  message,
-  running,
-}: {
-  entry: ActivityEntry;
-  message: Message;
-  running: boolean;
-}) {
-  if (entry.kind === "tool")
-    return <ToolEntry message={message} entry={entry} />;
-  if (entry.kind === "plan")
-    return (
-      <TodoList
-        title={entry.label}
-        labels={{
-          label: "执行计划",
-          progress: "已完成 {completed}/{total} 步",
-          pending: "待处理",
-          inProgress: "进行中",
-          completed: "已完成",
-        }}
-        defaultOpen={running}
-        items={(entry.plan || []).map((step, i) => ({
-          id: String(i),
-          title: step.step,
-          status: step.status === "inProgress" ? "in-progress" : step.status,
-        }))}
-      />
-    );
-  return (
-    <div
-      className={
-        entry.kind === "reasoning" ? "activityReasoning" : "activityCommentary"
-      }
-    >
-      {entry.kind === "reasoning" && <small>思考</small>}
-      <MessageMarkdown>{entry.text || entry.label}</MessageMarkdown>
-    </div>
-  );
-}
 function durationLabel(seconds?: number) {
   if (seconds === undefined) return undefined;
   const value = Math.max(0, Math.round(seconds));
   return value < 60
     ? value + " 秒"
     : Math.floor(value / 60) + " 分 " + (value % 60) + " 秒";
-}
-
-function previewStep(entry: ActivityEntry): AgentActivityStep {
-  const status = entry.status === "running" ? "active" : entry.status ?? "pending";
-  const stateLabel = { active: "执行中", complete: "已完成", error: "执行失败", pending: "状态未知" }[status];
-  const label = activityStepLabel(entry);
-  return {
-    id: entry.id,
-    type: "step",
-    status,
-    label: (
-      <span className="line-clamp-2 wrap-anywhere" title={entry.target || label}>
-        <span className="sr-only">{stateLabel} </span>
-        {label}
-      </span>
-    ),
-    meta: status === "error" ? <span className="text-destructive">失败</span> : undefined,
-  };
 }
 
 export function Activity({
@@ -166,6 +41,7 @@ export function Activity({
   showLiveCommentary: boolean;
 }) {
   const [open, setOpen] = useState(expanded);
+  const panelId = useId();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     setOpen(expanded);
@@ -176,24 +52,16 @@ export function Activity({
       return () => clearInterval(timer);
     }
   }, [running]);
-  const entries =
-    message.activity?.filter(
-      (entry) => entry.kind !== "subagent" && entry.kind !== "question",
-    ) || [];
-  if (message.reasoning)
-    entries.unshift({
-      id: "legacy-reasoning",
-      kind: "reasoning",
-      label: "思考",
-      text: message.reasoning,
+  const entries = useMemo(() => {
+    const list = message.activity?.filter(entry => entry.kind !== "subagent" && entry.kind !== "question") || [];
+    if (message.reasoning) list.unshift({
+      id: "legacy-reasoning", kind: "reasoning", label: "思考", text: message.reasoning,
     });
-  if (message.command || message.hasCommand)
-    entries.push({
-      id: "legacy-command",
-      kind: "tool",
-      label: "终端",
-      output: message.command,
+    if (message.command || message.hasCommand) list.push({
+      id: "legacy-command", kind: "tool", label: "终端", output: message.command,
     });
+    return list;
+  }, [message.activity, message.reasoning, message.command, message.hasCommand]);
   const elapsed =
     message.startedAt !== undefined
       ? ((running
@@ -212,10 +80,6 @@ export function Activity({
       ? "running"
       : message.runStatus || "complete";
   const showPreview = status === "running" && !open && !hidden && showLiveCommentary;
-  const previewSteps = useMemo(
-    () => showPreview ? recentToolSteps(message.activity ?? []).map(previewStep) : [],
-    [showPreview, message.activity],
-  );
   if ((hidden || !entries.length) && !running)
     return (
       <>
@@ -265,26 +129,18 @@ export function Activity({
             {status === "running" ? workingStatus : statusLabel}
           </span>
         ) : (
-          <AgentActivity
-            status={status === "running" ? "working" : "complete"}
-            activeLabel={statusLabel}
-            renderWorkingStatus={() => workingStatus}
-            previewSteps={previewSteps}
-            summary={detail}
-            open={open}
-            onOpenChange={setOpen}
-            items={open ? entries.map((entry) => ({
-              id: entry.id,
-              type: "text",
-              content: (
-                <ActivityContent
-                  entry={entry}
-                  message={message}
-                  running={running}
-                />
-              ),
-            })) : []}
-          />
+          <div aria-busy={running}>
+            <button type="button" aria-expanded={open} aria-controls={panelId}
+              className="flex min-h-7 w-full items-center gap-2 text-left text-sm font-medium text-muted-foreground"
+              onClick={() => setOpen(!open)}>
+              {status === "running" ? workingStatus : detail}
+              {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
+            <div id={panelId}>
+              {(open || (showPreview && entries.some(entry => entry.kind === "tool"))) &&
+                <RunLog entries={entries} message={message} open={open} onOpen={() => setOpen(true)} live={running} />}
+            </div>
+          </div>
         )}
       </div>
       {attention}

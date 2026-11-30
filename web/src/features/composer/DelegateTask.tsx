@@ -16,7 +16,7 @@ export function DelegateTask({ draft, close, apply }: {
     readModels().then(groups => {
       const group = groups.find(g => g.id === "codex");
       if (alive) {
-        setModels(group?.models.filter(m => m.id) || []);
+        setModels(group?.models.filter(m => m.id && !m.provider) || []);
         setError(group?.error || "");
       }
     }).catch(() => { if (alive) setError("模型目录暂不可用，可沿用 Codex 配置"); });

@@ -8,7 +8,7 @@ import { launchBrowser } from "../browser.mjs";
 const target = process.env.THINDESK_URL || "http://127.0.0.1:3781/";
 const output =
   process.env.VISUAL_OUTPUT ||
-  join(homedir(), ".local/state/thindesk/visual/assistant-ui");
+  join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "thindesk", "visual", "assistant-ui");
 await mkdir(output, { recursive: true });
 const browser = await launchBrowser();
 try {

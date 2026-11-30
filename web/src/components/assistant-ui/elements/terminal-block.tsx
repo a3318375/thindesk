@@ -226,7 +226,7 @@ export function TerminalBlock({
   lines: readonly string[];
   visibleCount: number;
   done: boolean;
-  variant?: "paper" | "ink" | undefined;
+  variant?: "paper" | "ink" | "log" | undefined;
   exitCode?: number | undefined;
   failed?: boolean;
   stderr?: readonly string[] | undefined;
@@ -280,6 +280,7 @@ export function TerminalBlock({
               : "text-foreground/90",
           )}
         >
+          {variant === "log" && <span className="logFieldName">命令</span>}
           {cwd ? (
             <span
               className={cn(
@@ -291,7 +292,7 @@ export function TerminalBlock({
               {cwd} ${" "}
             </span>
           ) : null}
-          {command}
+          <span>{command}</span>
         </span>
         {done ? (
           <div className="flex shrink-0 items-center gap-1">
@@ -310,7 +311,7 @@ export function TerminalBlock({
                     : "text-muted-foreground",
               )}
             >
-              {exitCode === undefined ? "已结束" : "exit " + exitCode}
+              {exitCode === undefined ? "已结束" : "退出码 " + exitCode}
             </span>
             {durationMs !== undefined ? (
               <span
@@ -367,7 +368,8 @@ export function TerminalBlock({
             : "text-muted-foreground",
         )}
       >
-        <div id={outputId} className="flex flex-col gap-1">
+        <div id={outputId} className={variant === "log" ? "logOutput" : "flex flex-col gap-1"}>
+          {variant === "log" && <span className="logFieldName">输出</span>}
           {displayedLines.map(({ line, stderr: isStderr }, index) => {
             const isLast = index === revealedLines.length - 1;
             return (

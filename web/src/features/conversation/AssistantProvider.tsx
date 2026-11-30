@@ -1,6 +1,6 @@
 import { messageBody } from "../../../../shared/workspace";
-import { readModels } from "../../api/models";
-import type { AgentId, AgentModels, ModelSelection } from "../../../../shared/models";
+import { useModels } from "../../api/models";
+import type { AgentId, ModelSelection } from "../../../../shared/models";
 import {
   AssistantRuntimeProvider,
   WebSpeechDictationAdapter,
@@ -124,11 +124,8 @@ export function AssistantProvider({
     ? { agent: session.agent || (session.piSession ? "pi" : "codex"), model: session.model || "", effort: session.effort }
     : lastSelection || legacySelection);
   const agent = selection?.agent || "codex";
-  const [catalog, setCatalog] = useState<AgentModels[]>([]);
+  const { groups: catalog } = useModels();
   const needDefault = selectionReady && !selection?.model && !session?.codexThread && !session?.piSession;
-  useEffect(() => {
-    if (needDefault) void readModels().then(setCatalog).catch(() => {});
-  }, [needDefault]);
   const model = selection?.model || (needDefault ? catalog.find(group => group.id === agent)?.defaultModel : "") || "";
   const options: Options = {
     mode, agent, model, effort: selection?.effort,

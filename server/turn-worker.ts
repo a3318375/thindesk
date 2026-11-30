@@ -83,13 +83,21 @@ async function finish(notice?: string) {
     if (request.status === "pending") request.status = "expired";
   save(); clearInterval(heartbeat); clearInterval(flush); clearInterval(controls);
 }
+const firstObserved = new Map<string, number>();
 const options: AgentTurnOptions = {
   ...input.options,
   files: input.options.files.map((f: any) => ({ name: f.name, bytes: Buffer.from(f.base64, "base64") })),
   onThread: thread => { state.thread = thread; dirty = true; },
   onModel: (model, effort) => { state.model = model; state.effort = effort; dirty = true; },
   onText: text => { state.text = text; dirty = true; },
-  onActivity: activity => { state.activity = activity; dirty = true; },
+  onActivity: activity => {
+    const now = Date.now();
+    state.activity = activity.map(entry => {
+      if (!firstObserved.has(entry.id)) firstObserved.set(entry.id, now);
+      return { ...entry, observedAt: firstObserved.get(entry.id) };
+    });
+    dirty = true;
+  },
   onCompaction: (status, detail) => { state.compaction = { status, detail }; dirty = true; },
   onUsage: usage => { state.usage = usage; dirty = true; },
   onRequest: (request, respond) => { state.requests.push(request); responses.set(request.id, respond); dirty = true; },

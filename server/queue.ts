@@ -5,7 +5,10 @@ import { PERSONAL_SESSION_ID, type Session } from "../shared/workspace.ts";
 export function beginQueuedTurn(session: Session) {
   if (session.running || session.queuePaused || !session.queue?.length) return;
   const item = session.queue.shift()!;
-  if ((session.agent ?? "codex") !== item.agent) {
+  // Codex binds each native thread to one model provider.
+  const switchCodexProvider = item.agent === "codex" &&
+    (session.model || "").startsWith("opencode-go/") !== item.model.startsWith("opencode-go/");
+  if ((session.agent ?? "codex") !== item.agent || switchCodexProvider) {
     delete session.codexThread;
     delete session.piSession;
     delete session.tokenUsage;

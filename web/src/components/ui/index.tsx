@@ -7,7 +7,7 @@ import {
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Minus } from "lucide-react";
 import "./ui.css";
 
 export function Button({
@@ -69,7 +69,7 @@ export function Checkbox({
         {...props}
       >
         <CheckboxPrimitive.Indicator>
-          <Check size={12} />
+          {props.checked === "indeterminate" ? <Minus size={12} /> : <Check size={12} />}
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       {children}

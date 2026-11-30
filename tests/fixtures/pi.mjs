@@ -4,7 +4,7 @@ import {join} from "node:path";
 import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
 if (args.includes("--list-models")) {
-  console.log("provider model context max-out thinking images\ntest pi-default 100K 10K yes yes\ntest pi-fast 100K 10K yes yes\ntest pi-deep 100K 10K yes yes");
+  console.log("provider model context max-out thinking images\ntest pi-default 100K 10K yes yes\ntest pi-fast 100K 10K yes yes\ntest pi-deep 100K 10K yes yes\nopencode-go deepseek-v4.1-flash 1M 384K yes yes");
   process.exit(0);
 }
 const home=process.env.PI_CODING_AGENT_DIR||process.env.THINDESK_DATA;

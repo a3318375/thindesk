@@ -2,6 +2,20 @@
 
 运行在个人服务器上的 Agent Web 工作台：浏览器通过同源 HTTP API 和 SSE 连接 Node 服务，由独立运行器调用 Codex app-server 或 Pi RPC，Web 服务可重新接管运行中的任务。界面使用 React 19、beUI Chat App、assistant-ui 会话运行时、Radix 和 Lucide；构建使用 Vite，数据按会话和消息分别保存到 SQLite。
 
+## 界面预览
+
+以下截图使用虚构的「山野手记」和「周末书架」项目，以及专门编写的演示对话。
+
+![项目会话。左侧按项目组织聊天，右侧展示游记目录的修改结果，下方输入框可切换权限和模型。](docs/screenshots/conversation.png)
+
+**执行日志**把工具调用显示为「查看 Git 状态」「读取文件」「运行测试」等步骤。点开「运行测试」可以核对命令、退出码和输出。
+
+![执行日志中展开了运行测试这一步，显示 npm test 的输出和三项通过的测试。](docs/screenshots/run-log.png)
+
+**模型设置**支持按运行器和供应商挑选模型。图中正在给 Codex 添加 OpenCode Go 的 DeepSeek，确认后即可在输入框选择。
+
+<img src="docs/screenshots/model-settings.png" alt="添加模型窗口中已选择 Codex 和 OpenCode Go，并勾选 deepseek-v4.1-flash。" width="440">
+
 ## 新会话从这里开始
 
 1. [AGENTS.md](AGENTS.md)：产品边界、开发要求和重载注意事项。
@@ -37,11 +51,12 @@ npm run test:visual
 - Codex／Pi 实际发送、原生会话续聊、异步模型目录、停止、重试、继续、持久化追加问题队列。
 - Codex 会话支持原生子代理委托，按子线程展示任务、状态和结果。网页和 IM 会话按创建来源显示图标。
 - beUI ApprovalCard 展示 Agent 的单题和多步提问，ToolApproval 展示授权操作。可以选择选项、填写多行答案、返回上一题和提交。重新加载后可继续处理待答请求，已提交的答案以服务端回执为准。
+- 在「设置 → 模型 → 添加模型」选 Codex 和 OpenCode Go，即可添加 Pi 已配置的 Go 模型。回到输入框选择模型后，由 Codex 执行本轮对话。
 - 输入框显示会话模型和思考强度，新聊天沿用上一次运行配置。分段按钮按模型实际支持的档位排列，配置随消息入队。
 - 项目名称＋目录、最近会话、折叠分组、重命名、复制、归档、删除和跨标签页更新。
 - Markdown、公式、代码、图片和文件附件；历史分页、日志与 diff 按需读取。
 - 点击聊天中的网页链接会打开新标签页。服务器文件在右侧抽屉阅读，支持 Markdown 文档相对链接、返回和代码预览。
-- beUI AgentActivity 和 TodoList 展示本轮执行及计划。展开工具可看终端输出和原生差异。
+- 聊天内的中文执行日志支持搜索、状态筛选和单步展开。工具详情显示终端输出或原生差异，TodoList 展示执行计划。
 - 每轮原生文件差异汇总：Codex fileChange、Pi edit patch；多次修改按记录累计，不承诺覆盖 shell／write 改动，不提供撤销。
 - 实际 Token 与缓存统计、逐日用量恢复、完整洞察页面；费用须手工配置价格，属于估算。
 - 个人助手在「新聊天」和「设置」之间。QQ、微信 iLink、Telegram 和网页共享同一会话；网页显示全部，最终回答只投递到该轮提问的原聊天。

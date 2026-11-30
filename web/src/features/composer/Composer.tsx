@@ -21,6 +21,7 @@ const permissionIcons: Record<string, string> = {
 };
 
 type Props = {
+  modelPreference?: string;
   workspace: string;
   projectName: string;
   reasoningTokens?: number;
@@ -312,7 +313,7 @@ export function Composer(p: Props) {
         trailingActions={
           <>
             <EffortPicker spent={p.reasoningTokens} />
-            <ModelPicker triggerRef={modelButton} />
+            <ModelPicker triggerRef={modelButton} preference={p.modelPreference} />
             {dictating ? (
               <ComposerPrimitive.StopDictation asChild>
                 <IconButton icon={Square} aria-label="停止语音输入" />

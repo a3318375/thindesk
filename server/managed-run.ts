@@ -47,7 +47,7 @@ export function managedRun(
   if (!attach && !existsSync(join(directory, "snapshot.json"))) {
     const { files, history, ...rest } = options;
     const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-      /^(PATH|HOME|CODEX_HOME|PI_CODING_AGENT_DIR|THINDESK_CODEX|THINDESK_PI|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|NODE_EXTRA_CA_CERTS)$/i.test(key)));
+      /^(PATH|HOME|TMPDIR|XDG_STATE_HOME|CODEX_HOME|PI_CODING_AGENT_DIR|THINDESK_CODEX|THINDESK_PI|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|NODE_EXTRA_CA_CERTS)$/i.test(key)));
     writeFileSync(inputFile, JSON.stringify({ agent, environment, options: {
       ...rest, history: options.thread ? [] : history.map(({ role, text }) => ({ role, text })),
       files: files.map(f => ({ name: f.name, base64: f.bytes.toString("base64") })),

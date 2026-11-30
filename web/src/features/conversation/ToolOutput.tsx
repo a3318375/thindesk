@@ -104,11 +104,12 @@ export function ToolOutput({
         正在加载执行记录…
       </p>
     );
-  if (entry.toolType === "terminal") {
+  if (entry.toolType === "terminal" || entry.command) {
     const lines = output.split("\n");
     return (
       <div className="commandRecord">
         <TerminalBlock
+          variant="log"
           command={entry.command || entry.label}
           lines={lines}
           visibleCount={lines.length}

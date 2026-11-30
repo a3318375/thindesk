@@ -1,0 +1,78 @@
+/* Hairline UI Log Stream, adapted to the workbench conversation column. */
+.runLog {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin: 3px 0 8px;
+  overflow: hidden;
+  border: 1px solid #343434;
+  border-radius: 20px;
+  background: #191919;
+  color: #eee;
+  color-scheme: dark;
+  font: 12px/1.5 "Geist Variable", "Noto Sans SC", sans-serif;
+}
+.logBar, .logFilters, .logSearch, .logBadge, .logFilters button, .logTail {
+  display: flex;
+  align-items: center;
+}
+.logBar { gap: 7px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid #303030; }
+.logBadge, .logFilters button, .logSearch, .logTail { height: 27px; gap: 6px; border: 1px solid #393939; border-radius: 99px; padding: 0 9px; }
+.logBadge { font-weight: 600; }
+.logBadge i { width: 7px; height: 7px; border-radius: 50%; background: #959595; }
+.logBadge[data-live=true] i { background: #3fd598; box-shadow: 0 0 0 3px #20624770; }
+.logSearch { min-width: 96px; flex: 1; color: #aaa; }
+.logSearch:focus-within { border-color: #8c8c8c; }
+.logSearch input { min-width: 0; width: 100%; background: transparent; border: 0; outline: 0; color: #eee; }
+.logSearch kbd { border-radius: 4px; border: 1px solid #393939; padding: 0 4px; font: 10px monospace; }
+.logFilters { gap: 4px; flex-wrap: wrap; }
+.logFilters button { background: #252525; color: #dedede; font-size: 11px; cursor: pointer; }
+.logFilters button span, .logSource, .logTime, .logLevel { color: #aaa; font-variant-numeric: tabular-nums; }
+.logFilters button[aria-pressed=true], .logFilters button:hover { background: #414141; border-color: #737373; }
+.logFilters button:is([data-level=error], [data-level=running])::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #ff686e; }
+.logFilters button[data-level=running]::before { background: #eebf4f; }
+.logViewport { padding: 6px 8px; max-height: min(340px, 52dvh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #646464 transparent; }
+.logRow { position: relative; min-height: 29px; width: 100%; display: grid; grid-template-columns: 68px 42px 40px minmax(0,1fr) 12px; gap: 10px; align-items: baseline; padding: 5px 8px; border: 0; background: transparent; border-radius: 6px; color: #e5e5e5; text-align: left; cursor: pointer; font: 12px/1.5 "Geist Mono Variable", "Noto Sans SC", monospace; }
+.logRow:hover, .logRow[aria-expanded=true] { background: #262626; }
+.logRow svg { align-self: center; color: #888; }
+.logTitle { overflow-wrap: anywhere; }
+.logTitle mark { background: #6b5423; color: white; border-radius: 3px; }
+.logRow[data-level=error] .logLevel { color: #ff8284; }
+.logRow[data-level=running] .logLevel { color: #ffd169; }
+.logRow:is([data-level=running], [data-level=error])::before { content: ""; background: #eab953; position: absolute; inset: 6px auto 6px 0; width: 2px; border-radius: 2px; }
+.logRow[data-level=error]::before { background: #ff7079; }
+.logDetail { margin: 3px 0 6px 78px; padding: 8px 11px; border: 1px solid #373737; border-radius: 10px; overflow-wrap: anywhere; min-width: 0; --foreground: #eee; --background: #191919; --muted-foreground: #aaa; --card: #262626; --border: #404040; --popover: #222; --muted: #292929; }
+.logDetail ul { padding-inline-start: 16px; list-style: disc; }
+.logTarget { font-family: "Geist Mono Variable", monospace; color: #bdbdbd; }
+.logEmpty { padding: 12px; text-align: center; color: #aaa; }
+.logTail { margin: 0 auto 6px; background: #282828; color: #eee; cursor: pointer; }
+.runLog :is(button, [tabindex]):focus-visible { outline: 2px solid #9aaeff; outline-offset: -2px; }
+@container (max-width: 500px) {
+  .logBar { gap: 6px; padding: 8px; }
+  .logFilters { flex-basis: 100%; }
+  .logRow { grid-template-columns: 37px 29px minmax(0,1fr) 12px; gap: 6px; }
+  .logTime { display: none; }
+  .logDetail { margin-left: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .logRow, .logDetail { animation: log-arrive 180ms ease-out; }
+  @keyframes log-arrive { from { opacity: .45; transform: translateY(2px); } }
+}
+.logSearch kbd { background: transparent; color: #aaa; }
+.logDetail .commandRecord { display: block; background: transparent; border: 0; padding: 0; margin: 0; }
+.logDetail [data-slot="terminal-block"] { background: transparent; border: 0; border-radius: 0; }
+.logDetail [data-slot="terminal-block"] > div:first-child { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 0 0 4px; }
+.logDetail [data-slot="terminal-block"] > div:nth-child(2) { min-height: 0; padding: 0; }
+.logDetail [data-slot="terminal-block"] > div:first-child > span { flex: 1 1 16ch; }
+.logRow .logTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@container (min-width: 501px) {
+  .logRow { grid-template-columns: 92px 42px 40px minmax(0,1fr) 12px; }
+  .logDetail { margin-left: 102px; }
+}
+
+.logFieldName { color: #aaa; font-family: "Geist Variable", "Noto Sans SC", sans-serif; font-weight: 400; }
+.logDetail [data-slot="terminal-block"] > div:first-child > span,
+.logOutput { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px 8px; }
+.logOutput > :not(.logFieldName) { grid-column: 2; }
+.logOutput > .logFieldName { grid-column: 1; grid-row: 1; }

@@ -16,7 +16,7 @@ if (cli[0] === "mcp") {
   process.exit(0);
 }
 const emit = (message) => console.log(JSON.stringify(message));
-let threadId, turnId, resumed;
+let threadId, turnId, resumed, provider;
 function progress(id, text) {
   emit({ method: "item/completed", params: { threadId, turnId, item: { id, type: "agentMessage", phase: "commentary", text } } });
 }
@@ -69,11 +69,20 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (method === "thread/start" || method === "thread/resume") {
     resumed = method === "thread/resume";
     threadId = params.threadId || randomUUID();
-    result = { thread: { id: threadId }, model: params.model || "test-default", reasoningEffort: params.config?.model_reasoning_effort || (params.model === "test-deep" ? "high" : "low") };
+    provider = params.modelProvider || "openai";
+    result = { thread: { id: threadId }, modelProvider: provider, model: params.model || "test-default", reasoningEffort: params.config?.model_reasoning_effort || (params.model === "test-deep" ? "high" : "low") };
   }
   if (method === "turn/start") {
     turnId = randomUUID();
     result = { turn: { id: turnId } };
+    if (params.input.some(part => part.text === "核对供应商")) {
+      emit({ id, result });
+      emit({ method: "thread/settings/updated", params: { threadId, threadSettings: { model: params.model, modelProvider: provider, effort: "low" } } });
+      const history = params.input.some(part => part.text?.includes("助手：") && part.text.includes("核对供应商"));
+      emit({ method: "item/completed", params: { threadId, turnId, item: { id: "provider", type: "agentMessage", text: [resumed ? "续聊" : history ? "带入历史" : "新建", provider, params.model].join(" · ") } } });
+      emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
     if (params.input.some(part => part.text === "连续插队测试")) {
       emit({ id, result });
       progress("note-1", "正在检查第一个问题。");
@@ -167,7 +176,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       emit({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "note", delta: "我会先检查项目，再运行构建。" } });
       emit({ method: "item/completed", params: { threadId, turnId, item: { id: "note", type: "agentMessage", phase: "commentary", text: "我会先检查项目，再运行构建。" } } });
       for (const file of ["README.md", "SKILL.md", "Activity.tsx", "codex.ts", "pi.ts"]) {
-        emit({ method: "item/completed", params: { threadId, turnId, item: { id: "read-" + file, type: "commandExecution", command: "/bin/bash -lc 'cat /demo/" + file + "'", status: "completed", exitCode: 0, aggregatedOutput: "项目说明" } } });
+        emit({ method: "item/completed", params: { threadId, turnId, item: { id: "read-" + file, type: "commandExecution", command: "/bin/bash -lc 'cat /demo/" + file + "'", commandActions: [{ type: "read", name: file, path: "/demo/" + file, command: "cat /demo/" + file }], status: "completed", exitCode: 0, aggregatedOutput: "项目说明" } } });
       }
       emit({ method: "item/started", params: { threadId, turnId, item: { id: "build", type: "commandExecution", command: "npm run build", status: "inProgress" } } });
       setTimeout(() => emit({ method: "item/commandExecution/outputDelta", params: { threadId, turnId, itemId: "build", delta: "正在检查依赖…\n" } }), 200);

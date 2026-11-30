@@ -1,7 +1,7 @@
 import { cliResources, changeCliResource } from "./cli-resources.ts";
 import { readCodexQuota } from "./codex-quota.ts";
 import { serveProjectImage } from "./project-image.ts";
-import { archiveReplyImage, isTemporaryImagePath, temporaryImageLinks } from "./reply-images.ts";
+import { archiveReplyImage, replyImageLinks, replyImageRoot } from "./reply-images.ts";
 import { DeskStore } from "./desk-store.ts";
 import { managedRun, readRun, runDirectory, controlRun, submitResponse } from "./managed-run.ts";
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
@@ -18,7 +18,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { isAbsolute, normalize, join, resolve, sep, extname, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -478,16 +478,17 @@ const server = createServer(async (req, res) => {
       if (session && filename) {
         try {
           const head = req.method === "HEAD";
-          if (isTemporaryImagePath(session.workspace, filename)) {
+          const imageRoot = replyImageRoot(session.workspace, filename);
+          if (imageRoot) {
             const messageId = url.searchParams.get("message");
             const message = messageId && session.messages.find(m => m.id === messageId);
-            if (message && message.role === "assistant" && (await temporaryImageLinks(session.workspace, message.text)).has(filename)) {
+            if (message && message.role === "assistant" && (await replyImageLinks(session.workspace, message.text)).has(filename)) {
               const name = basename(filename);
               if (session.running && message === session.messages.at(-1) && !message.finishedAt) {
-                if (await serveProjectImage(res, tmpdir(), filename, head, name, true)) return;
+                if (await serveProjectImage(res, imageRoot, filename, head, name, true)) return;
               } else {
                 const run = runDirectory(dataDirectory, message.runId || message.id);
-                const archived = await archiveReplyImage(run, filename);
+                const archived = await archiveReplyImage(run, filename, imageRoot);
                 if (archived && await serveProjectImage(res, run, archived, head, name)) return;
               }
             }
@@ -584,7 +585,7 @@ const server = createServer(async (req, res) => {
     }
     if (path === "/api/models")
       return req.method === "GET"
-        ? send(200, await getModels())
+        ? send(200, await getModels(url.searchParams.get("refresh") === "1"))
         : send(405, { error: "请求方式不支持" });
     if (path === "/api/cli-resources") {
       const agent = url.searchParams.get("agent") || "codex";

@@ -1,6 +1,8 @@
 import { Button, Input, Switch } from "../../components/ui";
 import { useText } from "../../app/locale/text";
 import { useState } from "react";
+import { ModelSettings } from "./ModelSettings";
+import { modelPreference } from "./modelVisibility";
 import { Agents } from "./Agents";
 import { Choice } from "./Choice";
 import { Shortcuts } from "./Shortcuts";
@@ -12,6 +14,7 @@ export type Preferences = Record<string, string>;
 export const defaultChatFontSize = 16;
 const sections = [
   "通用设置",
+  "模型",
   "自动化任务",
   "上下文洞察",
   "Agent 设置",
@@ -110,7 +113,7 @@ export function Settings({
                   className={tab === n ? "active" : ""}
                   onClick={() => ["自动化任务", "上下文洞察"].includes(n) ? openPanel(n) : setTab(n)}
                 >
-                  <Icon name={["pref0", "clock", "context", "pref3", "pref4", "pref5"][i]} />
+                  <Icon name={["pref0", "pref2", "clock", "context", "pref3", "pref4", "pref5"][i]} />
                   <span>{tr(n)}</span>
                 </Button>
               ),
@@ -194,6 +197,8 @@ export function Settings({
                 </div>
               ))}
             </>
+          ) : tab === "模型" ? (
+            <ModelSettings preference={values[modelPreference]} change={next => update(modelPreference, JSON.stringify(next))} />
           ) : tab === "Agent 设置" ? (
             <Agents workspace={workspace} />
           ) : tab === "IM机器人" ? (

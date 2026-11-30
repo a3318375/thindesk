@@ -163,16 +163,23 @@ async function piModels(): Promise<AgentModels> {
     };
   }
 }
-let cached: { at: number; value: Promise<AgentModels[]> } | undefined;
-export function getModels() {
-  if (!cached || Date.now() - cached.at > 60000)
-    cached = {
-      at: Date.now(),
-      value: Promise.all([codexModels(), piModels()]),
-    };
-  return cached.value;
+let cached: { at: number; groups: AgentModels[] } | undefined;
+let fetching: Promise<AgentModels[]> | undefined;
+export function getModels(refresh = false) {
+  if (fetching) return fetching;
+  if (!refresh && cached && Date.now() - cached.at < 60000) return Promise.resolve(cached.groups);
+  fetching = Promise.all([codexModels(), piModels()])
+    .then(([codex, pi]) => {
+      if (codex.available) {
+        codex.models.push(...pi.models.filter(model => model.provider === "opencode-go"));
+      }
+      const groups = [codex, pi];
+      cached = { at: Date.now(), groups };
+      return groups;
+    })
+    .finally(() => { fetching = undefined; });
+  return fetching;
 }
-
 
 const capabilities = new Map<string, { at: number; result: Promise<{ levels: string[]; defaultEffort?: string }> }>();
 export function modelCapabilities(agent: string, model: string) {

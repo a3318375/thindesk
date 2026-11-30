@@ -38,6 +38,7 @@ import { Menu, type Popover, type MenuItem } from "../components/Overlay";
 import { Sidebar } from "../features/workspace/Sidebar";
 import { Picker } from "../features/workspace/Picker";
 import { Composer } from "../features/composer/Composer";
+import { modelPreference } from "../features/settings/modelVisibility";
 import { Settings, defaultChatFontSize, type Preferences } from "../features/settings/Settings";
 import { Jobs } from "../features/panels/Jobs";
 import { ThreadUsage } from "../features/conversation/ThreadUsage";
@@ -555,6 +556,7 @@ function App() {
                   }
                 >
                   <Composer
+                    modelPreference={prefs[modelPreference]}
                     reasoningTokens={
                       current?.agent === "codex"
                         ? current.messages.at(-1)?.tokenUsage

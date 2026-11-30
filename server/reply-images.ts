@@ -1,25 +1,32 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { access, copyFile, link, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { extname, isAbsolute, join } from "node:path";
 import type { Nodes } from "mdast";
 import { projectImagePath } from "../shared/image-path.ts";
 import { insideDirectory, openImage } from "./project-image.ts";
 
-export function isTemporaryImagePath(workspace: string, path: string) {
-  return isAbsolute(path) && insideDirectory(tmpdir(), path) && !insideDirectory(workspace, path);
+function replyImageRoots() {
+  return [join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "thindesk", "visual"), tmpdir()];
 }
 
-export async function temporaryImageLinks(workspace: string, text: string) {
-  const paths = new Set<string>();
-  if (!text.includes(tmpdir()) && !text.includes("%")) return paths;
+export function replyImageRoot(workspace: string, path: string) {
+  if (!isAbsolute(path) || insideDirectory(workspace, path)) return;
+  return replyImageRoots().find(root => insideDirectory(root, path));
+}
+
+export async function replyImageLinks(workspace: string, text: string) {
+  const paths = new Map<string, string>();
+  if (!replyImageRoots().some(root => text.includes(root)) && !text.includes("%")) return paths;
   const { fromMarkdown } = await import("mdast-util-from-markdown");
   const definitions = new Map<string, string>();
   const references = new Set<string>();
   function add(url: string) {
     const path = projectImagePath(url);
-    if (path && isTemporaryImagePath(workspace, path)) paths.add(path);
+    if (!path) return;
+    const root = replyImageRoot(workspace, path);
+    if (root) paths.set(path, root);
   }
   function visit(node: Nodes) {
     if (node.type === "link" || node.type === "image") add(node.url);
@@ -35,13 +42,13 @@ export async function temporaryImageLinks(workspace: string, text: string) {
 
 // Each run keeps its published images alongside its snapshot. Concurrent readers and the
 // finishing worker can claim the same copy; a partially written file is never served.
-export async function archiveReplyImage(run: string, source: string) {
+export async function archiveReplyImage(run: string, source: string, root: string) {
   const directory = join(run, "reply-images");
   const name = createHash("sha256").update(source).digest("hex") + extname(source).toLowerCase();
   const archived = join(directory, name);
   try { await access(archived); return archived; }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-  const image = await openImage(tmpdir(), source, true);
+  const image = await openImage(root, source, true);
   if (!image) return;
   try {
     await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -56,8 +63,8 @@ export async function archiveReplyImage(run: string, source: string) {
 }
 
 export async function archiveReplyImages(run: string, workspace: string, text: string) {
-  for (const path of await temporaryImageLinks(workspace, text)) {
-    try { await archiveReplyImage(run, path); }
+  for (const [path, root] of await replyImageLinks(workspace, text)) {
+    try { await archiveReplyImage(run, path, root); }
     catch { /* Other linked images and the reply still finish if this file is missing. */ }
   }
 }

@@ -1,4 +1,5 @@
 import { imageComponents } from "./ChatImage";
+import { rehypeReplyImageGallery } from "./replyImageGallery";
 import { remarkProjectImageTables } from "./projectImageTables";
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
@@ -7,7 +8,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { MarkdownText } from "../../components/assistant-ui/elements/markdown-text";
 const remarkPlugins = [remarkGfm, remarkMath, remarkProjectImageTables];
-const rehypePlugins = [rehypeKatex];
+const rehypePlugins = [rehypeReplyImageGallery, rehypeKatex];
 export const AssistantMarkdown = memo(MarkdownText);
 export const MessageMarkdown = memo(function MessageMarkdown({
   children,

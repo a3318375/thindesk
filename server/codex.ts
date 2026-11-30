@@ -15,13 +15,29 @@ export function runCodex(o: AgentTurnOptions) {
     process.env.THINDESK_CODEX ||
     agents.find((a) => a.name === "Codex CLI")?.executable;
   if (!binary) throw Error("服务器未找到 Codex CLI");
+  const requested = o.model || "";
+  const go = requested.startsWith("opencode-go/");
+  const model = go ? requested.slice("opencode-go/".length) : requested || undefined;
+  const providerArgs: string[] = [];
+  if (go) {
+    const pi = process.env.THINDESK_PI || agents.find(agent => agent.name === "Pi CLI")?.executable;
+    if (!pi) throw Error("OpenCode Go 需要通过 Pi 读取已配置的凭据");
+    providerArgs.push(
+      "-c", 'model_provider="opencode-go"',
+      "-c", 'model_providers.opencode-go.name="OpenCode Go"',
+      "-c", 'model_providers.opencode-go.base_url="https://opencode.ai/inference/go/openai/v1"',
+      "-c", 'model_providers.opencode-go.wire_api="responses"',
+      "-c", "model_providers.opencode-go.auth.command=" + JSON.stringify(pi),
+      "-c", 'model_providers.opencode-go.auth.args=["auth","print-api-key","--provider","opencode-go"]',
+    );
+  }
   const sandbox =
     o.permission === "完全权限"
       ? "danger-full-access"
       : o.permission === "工作区内修改"
         ? "workspace-write"
         : "read-only";
-  const child = spawn(binary, ["-c", "features.default_mode_request_user_input=true", "-c", "features.multi_agent_v2=true", "app-server", "--listen", "stdio://"], {
+  const child = spawn(binary, [...providerArgs, "-c", "features.default_mode_request_user_input=true", "-c", "features.multi_agent_v2=true", "app-server", "--listen", "stdio://"], {
     cwd: o.cwd,
     stdio: ["pipe", "pipe", "ignore"],
   });
@@ -59,6 +75,11 @@ export function runCodex(o: AgentTurnOptions) {
   };
   const request = (id: number, method: string, params: object) =>
     send({ id, method, params });
+  function reportModel(actual: string, effort?: string, provider?: string) {
+    const fromGo = provider ? provider === "opencode-go" : go;
+    // Go models have no Codex effort catalog. A native fallback effort is not a user selection.
+    o.onModel(fromGo ? "opencode-go/" + actual : actual, fromGo ? undefined : effort);
+  }
   function finish(notice?: string) {
     if (closed) return;
     if (compacting) o.onCompaction?.("error", notice || "CLI 已结束本轮，上下文整理未完成");
@@ -103,7 +124,7 @@ export function runCodex(o: AgentTurnOptions) {
     request(3, "turn/start", {
       threadId: thread,
       input,
-      ...(o.model ? { model: o.model } : {}),
+      ...(model ? { model } : {}),
       ...(o.effort ? { effort: o.effort } : {}),
     });
   }
@@ -157,7 +178,7 @@ export function runCodex(o: AgentTurnOptions) {
         send({ method: "initialized", params: {} });
         request(2, thread ? "thread/resume" : "thread/start", {
           ...(thread ? { threadId: thread } : {}),
-          ...(o.model ? { model: o.model } : {}),
+          model, modelProvider: go ? "opencode-go" : undefined,
           ...(o.effort ? { config: { model_reasoning_effort: o.effort } } : {}),
           cwd: o.cwd,
           sandbox,
@@ -166,7 +187,7 @@ export function runCodex(o: AgentTurnOptions) {
       } else if (e.id === 2) {
         thread = e.result.thread.id;
         o.onThread(thread!);
-        if (e.result.model || o.model) o.onModel(e.result.model || o.model, e.result.reasoningEffort ?? o.effort);
+        if (e.result.model || model) reportModel(e.result.model || model, e.result.reasoningEffort ?? o.effort, e.result.modelProvider);
         startTurn();
       } else if (e.id === 3) {
         turn = e.result.turn.id;
@@ -188,11 +209,11 @@ export function runCodex(o: AgentTurnOptions) {
           return;
         }
         if (e.method === "thread/settings/updated" && p.threadSettings?.model) {
-          o.onModel(p.threadSettings.model, p.threadSettings.effort ?? undefined);
+          reportModel(p.threadSettings.model, p.threadSettings.effort ?? undefined, p.threadSettings.modelProvider);
           return;
         }
         if (e.method === "model/rerouted" && p.toModel && p.turnId === turn) {
-          o.onModel(p.toModel);
+          reportModel(p.toModel);
           return;
         }
         if ((e.method === "item/started" || e.method === "item/completed") && p.item?.type === "contextCompaction") {
@@ -315,7 +336,9 @@ export function runCodex(o: AgentTurnOptions) {
                 : item.type === "fileChange"
                   ? "diff"
                   : "tool",
-            command: item.command,
+            command: item.command || activity.get(item.id)?.command,
+            commandActions: item.commandActions?.length ? item.commandActions : activity.get(item.id)?.commandActions,
+            target: item.type === "webSearch" ? item.query || activity.get(item.id)?.target : undefined,
             exitCode:
               typeof item.exitCode === "number" ? item.exitCode : undefined,
             durationMs:

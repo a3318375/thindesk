@@ -35,6 +35,9 @@ export type ActivityEntry = {
   action?: "read" | "edit" | "run" | "search" | "tool";
   toolType?: "terminal" | "diff" | "tool";
   toolName?: string;
+  /** Local time when the worker first observed this event. */
+  observedAt?: number;
+  commandActions?: { type: "read" | "listFiles" | "search" | "unknown"; command?: string; path?: string; name?: string; query?: string }[];
   command?: string;
   exitCode?: number;
   durationMs?: number;
