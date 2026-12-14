@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { agents } from "./agents.ts";
+import { fetchGoResource } from "./opencode-go.ts";
 import type { AgentModels, AgentModel } from "../shared/models.ts";
 const exec = promisify(execFile);
 
@@ -65,6 +66,8 @@ async function codexModels(): Promise<AgentModels> {
                 id: model.model ?? model.id,
                 name: model.displayName || model.model || model.id,
                 efforts,
+                supportsFast: model.serviceTiers?.some((tier: { id: string }) => tier.id === "priority" || tier.id === "fast")
+                  ?? model.additionalSpeedTiers?.includes("fast"),
                 defaultEffort: configuredEffort && efforts?.includes(configuredEffort) ? configuredEffort : model.defaultReasoningEffort,
               });
             }
@@ -169,9 +172,21 @@ export function getModels(refresh = false) {
   if (fetching) return fetching;
   if (!refresh && cached && Date.now() - cached.at < 60000) return Promise.resolve(cached.groups);
   fetching = Promise.all([codexModels(), piModels()])
-    .then(([codex, pi]) => {
-      if (codex.available) {
-        codex.models.push(...pi.models.filter(model => model.provider === "opencode-go"));
+    .then(async ([codex, pi]) => {
+      const supported = pi.models.filter(model => model.provider === "opencode-go");
+      if (supported.length) {
+        pi.models = pi.models.filter(model => model.provider !== "opencode-go");
+        try {
+          const { data }: { data: { id: string; type: string }[] } = await fetchGoResource("models");
+          const enabled = new Set(data.filter(model => model.type === "chat").map(model => "opencode-go/" + model.id));
+          const choices = supported.filter(model => enabled.has(model.id));
+          pi.models.push(...choices);
+          if (codex.available) codex.models.push(...choices);
+        } catch {
+          for (const group of [codex, pi]) {
+            if (group.available) group.error = [group.error, "无法读取 OpenCode Go 模型目录，请重新获取"].filter(Boolean).join("。");
+          }
+        }
       }
       const groups = [codex, pi];
       cached = { at: Date.now(), groups };

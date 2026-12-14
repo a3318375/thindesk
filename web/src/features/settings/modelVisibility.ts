@@ -3,9 +3,13 @@ import type { AgentId, AgentModels } from "../../../../shared/models";
 export type VisibleModels = Record<AgentId, string[]>;
 export const modelPreference = "聊天模型";
 
+export function unavailableGoModel(id: string, group?: AgentModels) {
+  return !!group && id.startsWith("opencode-go/") && !group.models.some(model => model.id === id);
+}
+
 export function modelChoices(group: AgentModels) {
   const models = group.models.filter(model => model.id);
-  if (group.defaultModel && !models.some(model => model.id === group.defaultModel)) {
+  if (group.defaultModel && !group.defaultModel.startsWith("opencode-go/") && !models.some(model => model.id === group.defaultModel)) {
     const id = group.defaultModel;
     const split = group.id === "pi" ? id.indexOf("/") : -1;
     models.unshift({ id, name: id.slice(split + 1), provider: split < 0 ? undefined : id.slice(0, split) });

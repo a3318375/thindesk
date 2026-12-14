@@ -26,6 +26,7 @@ export function Activity({
   running,
   duration,
   expanded = false,
+  earlierSegment = false,
   children,
   attention,
   hidden = false,
@@ -35,6 +36,7 @@ export function Activity({
   running: boolean;
   duration?: number;
   expanded?: boolean;
+  earlierSegment?: boolean;
   children?: ReactNode;
   attention?: ReactNode;
   hidden?: boolean;
@@ -53,7 +55,7 @@ export function Activity({
     }
   }, [running]);
   const entries = useMemo(() => {
-    const list = message.activity?.filter(entry => entry.kind !== "subagent" && entry.kind !== "question") || [];
+    const list = message.activity?.filter(entry => entry.kind !== "subagent" && entry.kind !== "question" && entry.kind !== "image") || [];
     if (message.reasoning) list.unshift({
       id: "legacy-reasoning", kind: "reasoning", label: "思考", text: message.reasoning,
     });
@@ -114,7 +116,7 @@ export function Activity({
     </>
   );
   const detail = [
-    statusLabel,
+    earlierSegment ? "补充前的工作步骤" : statusLabel,
     elapsedLabel,
     steps ? steps + " 步" : "",
     fileCount ? fileCount + " 个文件变更" : "",
@@ -130,7 +132,7 @@ export function Activity({
           </span>
         ) : (
           <div aria-busy={running}>
-            <button type="button" aria-expanded={open} aria-controls={panelId}
+            <button type="button" data-status={status} aria-expanded={open} aria-controls={panelId}
               className="flex min-h-7 w-full items-center gap-2 text-left text-sm font-medium text-muted-foreground"
               onClick={() => setOpen(!open)}>
               {status === "running" ? workingStatus : detail}

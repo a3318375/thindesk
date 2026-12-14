@@ -374,7 +374,7 @@ export function TerminalBlock({
             const isLast = index === revealedLines.length - 1;
             return (
               <div
-                key={`${index}-${line}`}
+                key={index}
                 className={cn(
                   "fade-in animate-in fill-mode-both break-words whitespace-pre-wrap duration-300 motion-reduce:animate-none",
                   isStderr

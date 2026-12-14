@@ -1,3 +1,4 @@
+import { attachmentLimitError } from "../../../shared/attachment-limits";
 import type { Desk } from "../../../shared/workspace";
 export async function deskRequest(
   operation?: Record<string, unknown>,
@@ -18,11 +19,8 @@ export async function deskRequest(
 }
 
 export async function encodeAttachments(files: File[]) {
-  if (
-    files.length > 32 ||
-    files.reduce((sum, f) => sum + f.size, 0) > 8 * 1024 * 1024
-  )
-    throw Error("单条消息最多 32 个附件、合计 8 MiB");
+  const error = attachmentLimitError(files.length, files.reduce((sum, f) => sum + f.size, 0));
+  if (error) throw Error(error);
   return Promise.all(
     files.map(
       (file) =>

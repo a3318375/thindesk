@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 180" fill="none">
+  <defs>
+    <pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".65" fill="#191919"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 5 5 0" stroke="#191919" stroke-width=".6"/>
+    </pattern>
+    <g id="pylon" stroke="#191919" stroke-linejoin="round">
+      <path d="M-15 142-6 74-3 16H3L6 74 15 142M-6 74H6M-9 96H9M-12 119H12" stroke-width="1.8"/>
+      <path d="M-3 16 4 32-5 51 6 74-9 96 12 119-15 142M3 16-4 32 5 51-6 74 9 96-12 119 15 142M-9 96 0 90 9 96M-12 119 0 110 12 119"/>
+      <path d="M-3 16-2 1H2L3 16M-4 32-25 30-4 26H4L25 30 4 32ZM-5 54-32 52-5 47H5L32 52 5 54Z" fill="#191919"/>
+      <path d="M-23 30v6m46-6v6M-30 52v6m60-6v6" stroke-width="2.5" stroke-dasharray="1.5 1"/>
+    </g>
+  </defs>
+  <circle cx="337" cy="103" r="83" fill="#fff" opacity=".54"/>
+  <g stroke="#191919" stroke-width=".6" opacity=".35">
+    <circle cx="337" cy="103" r="91" stroke-dasharray="2 4"/>
+    <path d="M335 0v180M174 43H530M176 19h205M120 119h409M211 0v180" stroke-dasharray="1 4"/>
+    <path d="M193 30h17m-8-8v16M452 67h14m-7-7v14M108 99h12m-6-6v12"/>
+  </g>
+  <path fill="url(#dots)" d="m0 180 69-20 65-33 24 5 54-35 17 8 15-2 34-18 19 10 21-5 26 16 82-43 18 11 7-2 37 27 42-20v101Z"/>
+  <path fill="#fffa00" d="m80 180 91-27 79-39 17 8 34-21 37 18 29-14 12 9 55-24 12 15 47-29 37 25v79Z"/>
+  <path fill="url(#hatch)" d="m80 180 91-27 79-39 17 8 34-21 37 18 29-14 12 9 55-24 12 15 47-29 37 25v79Z"/>
+  <g stroke="#191919" stroke-width="1">
+    <path d="M113 78Q168 126 239 98Q300 113 345 45Q439 94 530 9M114 81Q173 131 239 101Q300 117 345 48Q439 100 530 13"/>
+    <path d="M195 90Q227 110 268 98Q348 113 391 45Q470 65 530 46M148 102Q179 131 235 112Q290 130 338 67Q410 125 530 51M192 105Q223 124 272 112Q334 135 398 67Q452 98 530 77"/>
+  </g>
+  <use href="#pylon" transform="translate(177 79) scale(.52)"/>
+  <use href="#pylon" transform="translate(253.5 75) scale(.64)"/>
+  <use href="#pylon" transform="translate(368 9)"/>
+  <path fill="#191919" d="m102 180 56-19 10 1 36-15 21 4 19-7 19 2 27-8 16 3 13-8 28 2 37-5 14 4 34-16 12 4 11-6 37-11 38-22v97Z"/>
+  <path stroke="#191919" stroke-width="2" d="M325 138v-17h16v16m-11-20v-10m87 26v-30m18 24V96m-4 7h9m60 3V57m-4 7h9"/>
+  <path fill="#191919" d="M318 126h34v16h-34zm11-12h8v15h-8zm70 1h22v22h-22zm17-10h11v14h-11zm38 3h26v14h-26zm37-23h18v22h-18z"/>
+  <path stroke="#fffa00" d="M321 130h15m68-11h13m42-7h4m2 0h4m3 0h3m20-22h9M309 164h173" opacity=".7"/>
+  <path stroke="#fffa00" stroke-width="5" stroke-dasharray="1 4" d="M310 164h171"/>
+  <path stroke="#fffa00" d="M497 157h16m-8-8v16"/>
+</svg>

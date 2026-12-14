@@ -65,7 +65,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     },400);
     continue;
   }
-  if (method === "model/list") result = { data: [{ id: "test-default", model: "test-default", displayName: "Test Default", isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "high" }], defaultReasoningEffort: "low" }, { id: "test-fast", model: "test-fast", displayName: "Test Fast", supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }], defaultReasoningEffort: "low" }, { id: "test-deep", model: "test-deep", displayName: "Test Deep", supportedReasoningEfforts: [{ reasoningEffort: "high" }, { reasoningEffort: "max" }], defaultReasoningEffort: "high" }] };
+  if (method === "model/list") result = { data: [{ id: "test-default", model: "test-default", displayName: "Test Default", isDefault: true, serviceTiers: [{ id: "priority", name: "Fast" }], supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "high" }], defaultReasoningEffort: "low" }, { id: "test-fast", model: "test-fast", displayName: "Test Fast", supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }], defaultReasoningEffort: "low" }, { id: "test-deep", model: "test-deep", displayName: "Test Deep", supportedReasoningEfforts: [{ reasoningEffort: "high" }, { reasoningEffort: "max" }, { reasoningEffort: "persistent" }], defaultReasoningEffort: "high" }] };
   if (method === "thread/start" || method === "thread/resume") {
     resumed = method === "thread/resume";
     threadId = params.threadId || randomUUID();
@@ -73,8 +73,42 @@ for await (const line of createInterface({ input: process.stdin })) {
     result = { thread: { id: threadId }, modelProvider: provider, model: params.model || "test-default", reasoningEffort: params.config?.model_reasoning_effort || (params.model === "test-deep" ? "high" : "low") };
   }
   if (method === "turn/start") {
+    if (turnId) resumed = true;
     turnId = randomUUID();
     result = { turn: { id: turnId } };
+    const imagePrompt = params.input.find(part => ["测试生图", "测试生图中断", "测试生图限额"].includes(part.text));
+    if (imagePrompt) {
+      emit({ id, result });
+      const notify = (method, item) => emit({ method, params: { threadId, turnId, item: { type: "imageGeneration", ...item } } });
+      notify("item/started", { id: "art", status: "in_progress", result: "" });
+      if (imagePrompt.text === "测试生图中断") continue;
+      if (imagePrompt.text === "测试生图限额") {
+        notify("item/completed", { id: "art", status: "failed", failure: { type: "usageLimitExceeded" } });
+      } else {
+        const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+        await new Promise(resolve => setTimeout(resolve, 2200));
+        const folder = join(home, "generated_images", threadId);
+        mkdirSync(folder, { recursive: true });
+        const savedPath = join(folder, "art.png");
+        writeFileSync(savedPath, Buffer.from(png, "base64"));
+        notify("item/completed", { id: "art", status: "completed", savedPath, fileId: "file-art" });
+        notify("item/completed", { id: "inline", status: "completed", result: png });
+      }
+      emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
+    if (params.input.some(part => part.text === "核对速度档")) {
+      emit({ id, result });
+      emit({ method: "item/completed", params: { threadId, turnId, item: { id: "speed", type: "agentMessage", text: "本轮速度 " + params.serviceTierForTurn } } });
+      emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
+    if (params.input.some(part => part.text === "核对驻留进程")) {
+      emit({ id, result });
+      emit({ method: "item/completed", params: { threadId, turnId, item: { id: "pid", type: "agentMessage", text: String(process.pid) } } });
+      emit({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
     if (params.input.some(part => part.text === "核对供应商")) {
       emit({ id, result });
       emit({ method: "thread/settings/updated", params: { threadId, threadSettings: { model: params.model, modelProvider: provider, effort: "low" } } });
@@ -86,6 +120,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (params.input.some(part => part.text === "连续插队测试")) {
       emit({ id, result });
       progress("note-1", "正在检查第一个问题。");
+      continue;
+    }
+    const progressImage = params.input.find(part => part.text?.startsWith("进度截图："));
+    if (progressImage) {
+      emit({ id, result });
+      progress("preview", "![进度截图](<" + progressImage.text.slice("进度截图：".length) + ">)");
       continue;
     }
     const screenshot = params.input.find(part => part.text?.startsWith("返回临时截图："));

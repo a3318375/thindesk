@@ -14,6 +14,14 @@ export function insideDirectory(root: string, path: string) {
   return part !== ".." && !part.startsWith(".." + sep) && !isAbsolute(part);
 }
 
+export function imageExtension(header: Buffer) {
+  if (header.length < 12) return;
+  if (header.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return ".png";
+  if (header.readUIntBE(0, 3) === 0xffd8ff) return ".jpg";
+  if (/^GIF8[79]a/.test(header.toString("ascii", 0, 6))) return ".gif";
+  if (header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WEBP") return ".webp";
+}
+
 export async function openImage(workspace: string, path: string, direct = false) {
   const type = types[extname(path).toLowerCase()];
   if (!type) return;
@@ -28,11 +36,8 @@ export async function openImage(workspace: string, path: string, direct = false)
     if (stat.isFile() && insideDirectory(root, opened) && (!direct || (opened === requested && stat.nlink === 1))) {
       const header = Buffer.alloc(12);
       await file.read(header, 0, header.length, 0);
-      const valid = type === "image/png" ? header.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
-        : type === "image/jpeg" ? header.readUIntBE(0, 3) === 0xffd8ff
-        : type === "image/gif" ? /^GIF8[79]a/.test(header.toString("ascii", 0, 6))
-        : header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WEBP";
-      if (valid) return { file, type, size: stat.size };
+      const extension = imageExtension(header);
+      if (extension && types[extension] === type) return { file, type, size: stat.size };
     }
   } catch (error) { await file.close(); throw error; }
   await file.close();

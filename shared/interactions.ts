@@ -22,6 +22,7 @@ export type AgentRequest = {
   approvalDetails?: ApprovalDetails;
   questions: AgentQuestion[];
   status: "pending" | "answered" | "cancelled" | "expired";
+  observedAt?: number;
   expiresAt?: number;
   answers?: Record<string, string>;
   approved?: boolean;

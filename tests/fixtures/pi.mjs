@@ -3,8 +3,14 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {join} from "node:path";
 import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
+if (args[0] === "auth") {
+  if (!process.env.THINDESK_FIXTURE_GO_KEY) process.exit(1);
+  console.log(process.env.THINDESK_FIXTURE_GO_KEY);
+  process.exit(0);
+}
 if (args.includes("--list-models")) {
   console.log("provider model context max-out thinking images\ntest pi-default 100K 10K yes yes\ntest pi-fast 100K 10K yes yes\ntest pi-deep 100K 10K yes yes\nopencode-go deepseek-v4.1-flash 1M 384K yes yes");
+  console.log("opencode-go kimi-k3 100K 10K yes yes\nopencode-go qwen3-embedding-8b 32K 0 no no");
   process.exit(0);
 }
 const home=process.env.PI_CODING_AGENT_DIR||process.env.THINDESK_DATA;
@@ -34,9 +40,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     respond({disposition:"queued"});
     if (request.message === "插队问题二") {
       // Pi can finish the previous tool preamble after acknowledging the new input.
-      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", content: [{ type: "text", text: "正在检查第一个问题。迟到的旧文字" }] } });
+      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", usage: { output: 12 }, content: [{ type: "text", text: "正在检查第一个问题。迟到的旧文字" }] } });
       emit({ type: "message_start", message: { role: "assistant" } });
-      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", content: [{ type: "text", text: "正在检查第二个问题。" }] } });
+      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", usage: { output: 12 }, content: [{ type: "text", text: "正在检查第二个问题。" }] } });
       continue;
     }
     if (request.message === "插队问题三") {
@@ -80,7 +86,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     const activityTest = request.message === "活动记录测试";
     if (activityTest) {
       emit({ type: "message_start", message: { role: "assistant" } });
-      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", content: [{ type: "text", text: "我会先检查项目，再运行构建。" }, { type: "toolCall", id: "build" }] } });
+      emit({ type: "message_end", message: { role: "assistant", stopReason: "toolUse", usage: { output: 12 }, content: [{ type: "text", text: "我会先检查项目，再运行构建。" }, { type: "toolCall", id: "build" }] } });
       for (const file of ["README.md", "SKILL.md", "Activity.tsx", "codex.ts", "pi.ts"]) {
         emit({ type: "tool_execution_start", toolCallId: "read-" + file, toolName: "read", args: { path: "/demo/" + file } });
         emit({ type: "tool_execution_end", toolCallId: "read-" + file, toolName: "read", result: { content: [{ type: "text", text: "项目说明" }] } });
@@ -102,7 +108,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       const text = "Pi 测试回复 · " + model + (args.includes("--thinking") ? " · effort:" + args[args.indexOf("--thinking") + 1] : "") + (request.message.includes("以下是本会话此前") ? " · 已带入历史" : "") + (request.images?.length ? " · 已收到图片" : "");
       emit({ type: "message_start", message: { role: "assistant" } });
       emit({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: text } });
-      emit({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text }] } });
+      emit({ type: "message_end", message: { role: "assistant", usage: { output: activityTest ? 38 : 50 }, content: [{ type: "text", text }] } });
       emit({ type: "agent_settled", aborted: false });
     }, activityTest ? 1800 : 70);
   } else if (request.type === "get_session_stats") respond({ tokens: { input: 200, output: 50, cacheRead: 100, cacheWrite: 0, total: 350 }, contextUsage: { tokens: 200, contextWindow: 10000 } });

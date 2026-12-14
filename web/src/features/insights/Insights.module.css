@@ -100,6 +100,22 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.page[data-slot="endfield-insights"] {
+  & .heading { border-bottom: 2px solid var(--fg); padding-block: 4px 18px; }
+  & .heading h1 { font-weight: 750; }
+  & :is(.pills, button, .card) { border-radius: 0; }
+  & .pills button[aria-pressed="true"] { color: var(--bg); background: var(--fg); }
+  & .stats { gap: 28px 12px; align-content: center; padding-block: 12px; }
+  & .stats > div { padding: 0; border-radius: 0; }
+  & .stats [data-size] { padding-left: 10px; border-left: 3px solid currentColor; }
+  & .stats [data-size] p + p > span {
+    font-size: clamp(20px, 3cqi, 38px);
+    font-weight: 620;
+    font-stretch: 108%;
+    font-variant-numeric: tabular-nums;
+  }
+  & .stats small { padding-left: 13px; font-size: 12px; }
+}
 .card {
   min-width: 0;
   border-radius: 16px;
@@ -121,6 +137,9 @@
   max-width: none;
   border: 0;
   padding: 0;
+}
+.trend, .activityGraph {
+  --font-mono: var(--font-sans);
 }
 .trend > svg {
   height: 110px;

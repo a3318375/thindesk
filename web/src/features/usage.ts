@@ -10,7 +10,7 @@ export function turnOutputRate(session: Session) {
   if (reply?.role !== "assistant") return;
   const sample = !session.running && !session.tokenUsage && !reply.tokenUsage && reply.startedAt === undefined
     ? session.sampleUsage : undefined;
-  const tokens = reply.tokenUsage?.outputTokens ?? sample?.tokens[7];
+  const tokens = reply.tokenUsage?.outputTokens ?? reply.reportedOutputTokens ?? sample?.tokens[7];
   const end = reply.finishedAt ?? (session.running && !reply.runStatus ? session.updatedAt : undefined);
   const seconds = reply.startedAt !== undefined && end !== undefined
     ? (end - reply.startedAt) / 1000 : sample?.seconds[1];

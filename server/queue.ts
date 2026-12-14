@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PERSONAL_SESSION_ID, type Session } from "../shared/workspace.ts";
+import { isPersonal, type Session } from "../shared/workspace.ts";
 
 // Queue state is persisted with the session; CLI processes only own active turns.
 export function beginQueuedTurn(session: Session) {
@@ -16,9 +16,10 @@ export function beginQueuedTurn(session: Session) {
   session.agent = item.agent;
   session.model = item.model;
   session.effort = item.effort;
+  session.fastMode = item.fastMode;
   session.permission = item.permission;
   if (!session.messages.length) {
-    if (session.id !== PERSONAL_SESSION_ID) session.title = (
+    if (!isPersonal(session)) session.title = (
       item.text.trim() ||
       item.attachments[0]?.name ||
       "新会话"

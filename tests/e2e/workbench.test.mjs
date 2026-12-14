@@ -13,10 +13,12 @@ import { launchBrowser } from "../browser.mjs";
 import { review } from "../fixtures/conversation.mjs";
 
 let browser, server, root, stateHome, url;
+const goCatalog = [{ id: "deepseek-v4.1-flash", type: "chat" }, { id: "qwen3-embedding-8b", type: "embedding" }];
 before(async () => {
   root = await mkdtemp(join(tmpdir(), "thindesk-e2e-"));
   stateHome = await mkdtemp(join(tmpdir(), "thindesk-xdg-state-"));
-  server = spawn(process.execPath, ["server/index.ts"], {
+  await writeFile(join(root, "go-models.json"), JSON.stringify(goCatalog));
+  server = spawn(process.execPath, ["--import", "./tests/fixtures/go-fetch.mjs", "server/index.ts"], {
     env: { ...process.env, TMPDIR: root, XDG_STATE_HOME: stateHome, PORT: "0", HOST: "127.0.0.1", THINDESK_RUN_LAUNCHER: "process", CODEX_HOME: join(root,"codex-config"), PI_CODING_AGENT_DIR: join(root,"pi-config"), THINDESK_DATA: root, THINDESK_PERSONAL_DIR: join(root,"personal-assistant"), THINDESK_CODEX: resolve("tests/fixtures/codex.mjs"), THINDESK_PI: resolve("tests/fixtures/pi.mjs") },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -188,6 +190,165 @@ test("移动侧栏、主题、弹窗焦点和任务表单", async () => {
     await p.getByRole("button", { name: /检查/ }).waitFor();
   } finally {
     await ctx.close();
+  }
+});
+
+test("终末地风格与明暗外观独立，保留草稿和会话，窄屏可切回经典", async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, colorScheme: "light" });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const html = page.locator("html");
+  try {
+    await page.goto(url);
+    await button("选择项目").first().click();
+    await page.getByRole("menuitem", { name: "示例 · ThinDesk", exact: true }).click();
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    await input.fill("切换风格时保留这份草稿");
+    await button("设置").click();
+    assert.equal(await button("经典").getAttribute("aria-pressed"), "true");
+    await button("终末地").click();
+    assert.equal(await html.getAttribute("data-skin"), "endfield");
+    assert.equal(await html.getAttribute("data-theme"), "light");
+    await button("深色").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await input.inputValue(), "切换风格时保留这份草稿");
+    await page.reload();
+    await page.locator(".recentSessions").waitFor();
+    assert.equal(await html.getAttribute("data-theme"), "dark");
+    assert.equal(await html.getAttribute("data-skin"), "endfield");
+    assert.equal(await page.locator("[data-composer]").evaluate(el => getComputedStyle(el).borderRadius), "0px");
+    const title = "复核微信按钮的悬停状态";
+    await page.getByRole("treeitem", { name: title, exact: true }).first().click();
+    await page.getByRole("heading", { name: title, exact: true }).waitFor();
+    await page.locator(".messageActivity button[data-status=complete]").click();
+    await page.locator(".runLog").waitFor();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(await page.locator(".conversation, [data-composer], .logViewport").evaluateAll(
+        els => els.every(el => el.scrollWidth <= el.clientWidth + 1),
+      ));
+    }
+    await button("打开侧边栏").last().click();
+    await button("设置").click();
+    await button("经典").click();
+    assert.equal(await html.getAttribute("data-skin"), "classic");
+    assert.equal(await html.getAttribute("data-theme"), "dark");
+    await page.keyboard.press("Escape");
+    await page.locator(".runLog").waitFor();
+    assert.equal(await page.locator("[data-slot=chat-title]").textContent(), title);
+  } finally {
+    await page.close();
+  }
+});
+
+test("界面字体可跟随风格或单独选择，聊天和洞察共用字体，日志跟随明暗", async () => {
+  const page = await browser.newPage({ viewport: {width: 1440, height: 920}, colorScheme: "light" });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const family = selector => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily.split(",")[0]);
+  const chooseFont = async name => {
+    const trigger = page.getByTitle("界面字体", { exact: true });
+    await trigger.click();
+    const menu = page.getByRole("menu", { name: "界面字体" });
+    const option = menu.getByRole("menuitem", { name, exact: true });
+    await option.waitFor();
+    const box = await trigger.boundingBox(), popup = await menu.boundingBox();
+    assert.ok(Math.abs(box.x + box.width - popup.x - popup.width) <= 1);
+    assert.ok(popup.x >= 0 && popup.x + popup.width <= page.viewportSize().width);
+    await option.click();
+  };
+  try {
+    await page.goto(url);
+    await button("设置").click();
+    assert.equal(await family("html"), '"Geist Variable"');
+    await button("终末地").click();
+    assert.equal(await family("html"), "Saira");
+    await chooseFont("原版 · Geist");
+    await button("终末地 II").click();
+    await page.reload();
+    await button("设置").waitFor();
+    assert.equal(await family("[data-composer] textarea"), '"Geist Variable"');
+    await button("设置").click();
+    await chooseFont("系统默认");
+    assert.equal(await family("html"), "system-ui");
+    await chooseFont("跟随界面风格");
+    assert.equal(await family("[data-composer] textarea"), "Saira");
+    await button("终末地").click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("treeitem", { name: "复核微信按钮的悬停状态", exact: true }).first().click();
+    await page.locator(".messageActivity button[data-status=complete]").click();
+    for (const selector of [".messages .markdown", ".userMessage .bubble", ".logTime", "[data-composer] textarea"]) {
+      assert.equal(await family(selector), "Saira", selector);
+    }
+    const viewport = page.locator(".logViewport").first();
+    assert.equal(await viewport.evaluate(el => getComputedStyle(el).colorScheme), "light");
+    await page.emulateMedia({colorScheme: "dark"});
+    await page.waitForSelector('html[data-theme="dark"]');
+    assert.equal(await viewport.evaluate(el => getComputedStyle(el).colorScheme), "dark");
+    await openWorkbench(page, "上下文洞察");
+    const numbers = '[data-slot="endfield-insights"] [data-size] p + p > span';
+    await page.locator(numbers).first().waitFor();
+    assert.equal(await page.locator(numbers).count(), 6);
+    assert.equal(await family(numbers), "Saira");
+    await page.setViewportSize({ width: 320, height: 760 });
+    await button("返回会话").click();
+    await button("打开侧边栏").last().click();
+    await button("设置").click();
+    await button("经典").click();
+    await chooseFont("终末地 · Saira");
+    assert.equal(await family(".messages .markdown"), "Saira");
+  } finally {
+    await page.close();
+  }
+});
+
+test("终末地 II 切换保留草稿、输入法和追加队列，手机可切回第一版", async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const input = page.getByRole("textbox", { name: "消息", exact: true });
+  const form = page.locator("[data-composer]");
+  try {
+    await page.goto(url);
+    await button("选择项目").first().click();
+    await page.getByRole("menuitem", { name: "示例 · ThinDesk", exact: true }).click();
+    await input.fill("等待停止测试");
+    await button("设置").click();
+    await button("终末地 II").click();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.locator(".recentSessions li button").first().waitFor();
+    assert.equal(await page.locator("html").getAttribute("data-skin"), "endfield-ii");
+    assert.equal(await input.inputValue(), "等待停止测试");
+    await form.locator('[data-variant="sunken"] textarea').waitFor();
+    await input.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    assert.equal(await input.inputValue(), "等待停止测试");
+    await button("发送消息").click();
+    await button("停止生成").waitFor();
+    await input.fill("追加一条");
+    await input.press("Shift+Enter");
+    await input.pressSequentially("next");
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      assert.ok(await form.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      assert.ok(await input.evaluate(el => el.clientHeight >= 2 * parseFloat(getComputedStyle(el).lineHeight)));
+      for (const label of ["停止生成", "追加提问"]) {
+        const box = await button(label).boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width);
+      }
+    }
+    await button("追加提问").click();
+    const queue = page.getByRole("region", { name: "待发送的追加问题" });
+    await queue.getByText(/追加一条/).first().waitFor();
+    await input.fill("保留新草稿");
+    await button("打开侧边栏").last().click();
+    await button("设置").click();
+    await button("终末地").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await input.inputValue(), "保留新草稿");
+    assert.equal(await form.locator('[data-variant="sunken"]').count(), 0);
+    await queue.getByRole("button", { name: "取消这条追加问题" }).click();
+    await button("停止生成").click();
+    await page.getByText("已停止生成。", { exact: true }).waitFor();
+  } finally {
+    await page.close();
   }
 });
 
@@ -651,6 +812,51 @@ test("Codex 会话可中断、刷新、续聊，另一浏览器能看到回复",
   }finally{await other.close();await ctx.close();}
 });
 
+test("原生生图独立显示进度、成图和中断，刷新后可打开归档原图", async () => {
+  const project = await mkdtemp(join(root, "generation-"));
+  const post = async body => {
+    const response = await fetch(url + "/api/desk", { method: "POST", headers: { "Content-Type": "application/json", Origin: url }, body: JSON.stringify(body) });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const send = (text, session) => post({ action: "message", workspace: project, session, agent: "codex", text, attachments: [] });
+  await post({ action: "workspace", path: project, name: "生图" });
+  const session = (await send("测试生图")).sessions.find(s => s.workspace === project).id;
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  try {
+    await page.goto(url + "/#" + session);
+    const pending = page.locator('[data-slot=image-generation][data-state=generating]');
+    await pending.getByText("正在生成图片").waitFor();
+    const thumb = page.getByRole("button", { name: "预览 生成的图片 1" });
+    await thumb.waitFor();
+    await pending.waitFor({ state: "detached" });
+    const reply = (await (await fetch(url + "/api/sessions/" + session + "?view=full")).json()).messages.at(-1);
+    assert.equal(reply.text, "");
+    assert.doesNotMatch(JSON.stringify(reply), /iVBORw0/);
+    await rm(join(root, "codex-config", "generated_images"), { recursive: true });
+    await page.reload();
+    await thumb.click();
+    const viewer = page.getByRole("dialog", { name: "回复图片" });
+    for (const index of [1, 2]) {
+      if (index === 2) await page.keyboard.press("ArrowRight");
+      const image = viewer.getByRole("img", { name: "生成的图片 " + index });
+      await image.evaluate(el => el.decode());
+      const src = new URL(await image.getAttribute("src"), url);
+      assert.equal((await fetch(src)).headers.get("content-type"), "image/png");
+      src.searchParams.set("message", "wrong-message");
+      assert.equal((await fetch(src)).status, 404);
+    }
+    await page.keyboard.press("Escape");
+    await send("测试生图限额", session);
+    await page.locator('[data-slot=image-generation][data-state=error]').getByText("图片生成额度已用完").waitFor();
+    await send("测试生图中断", session);
+    await pending.waitFor();
+    await post({ action: "stop", session });
+    await page.getByText("图片生成已停止", { exact: true }).waitFor();
+    await pending.waitFor({ state: "detached" });
+  } finally { await page.close(); }
+});
+
 test("回复单图直接打开 beUI 放大弹窗，保留外链和缺图提示", async () => {
   const db = new DatabaseSync(join(root, "workspace.sqlite"));
   let id;
@@ -864,9 +1070,17 @@ test("同名上传图片在草稿和历史中按顺序切换，下载对应原�
     assert.equal(await gallery.getByText("图片已就绪").count(), 0);
     for (const width of [1280, 320]) {
       await page.setViewportSize({width,height:800});
-      const [first,second] = await Promise.all([thumbs.nth(0).boundingBox(), thumbs.nth(1).boundingBox()]);
-      assert.ok(Math.abs(first.y-second.y)<1 && first.x+first.width<=second.x+1);
-      assert.ok(second.x+second.width<=width);
+      // Resizing can scroll the message list. Measure both thumbnails in the same frame.
+      const boxes = await thumbs.evaluateAll(elements => elements.map(el => {
+        const { x, y, right, width } = el.getBoundingClientRect();
+        return { x, y, right, width };
+      }));
+      const [first, second] = boxes;
+      const layout = JSON.stringify({ width, boxes });
+      assert.equal(boxes.length, 2, layout);
+      assert.ok(first.width > 0 && second.width > 0, layout);
+      assert.ok(Math.abs(first.y - second.y) < 1 && first.right <= second.x + 1, layout);
+      assert.ok(second.right <= width, layout);
     }
     await thumbs.first().click();
     const download = dialog.getByRole("link", {name:"下载 image.png"});
@@ -946,12 +1160,12 @@ test("长代码和终端输出限制在消息内，输入栏两端按钮居中�
     await page.keyboard.press("Escape");
     assert.deepEqual(await chatText.evaluateAll(items => [...new Set(items.map(el => getComputedStyle(el).fontSize))]), ["20px"]);
     await input.fill("一行文字");
-    await page.waitForFunction(() => document.querySelector("[data-composer] textarea").clientHeight === 30);
+    await page.waitForFunction(() => document.querySelector("[data-composer] textarea").clientHeight === 60);
   } finally { await ctx.close(); }
 });
 
 
-test("assistant-ui 发送失败后保留草稿和附件，可再次发送", async () => {
+test("新会话立即显示消息，失败不覆盖下一条草稿，刷新可带附件重试", async () => {
   const ctx = await browser.newContext();
   try {
     const page = await ctx.newPage();
@@ -960,9 +1174,14 @@ test("assistant-ui 发送失败后保留草稿和附件，可再次发送", asyn
     await page.getByRole("textbox", { name: "项目名称" }).fill("测试项目");
     await page.getByRole("textbox", { name: "服务器目录" }).fill(join(root, "retry"));
     await page.getByRole("button", { name: "创建项目", exact: true }).click();
+    const gate = Promise.withResolvers();
+    let original;
     await page.route(/\/api\/desk(?:\?.*)?$/, async route => {
-      if (route.request().method() === "POST" && route.request().postDataJSON().action === "message")
+      if (route.request().method() === "POST" && route.request().postDataJSON().action === "message") {
+        original = route.request().postDataJSON();
+        await gate.promise;
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "测试连接失败" }) });
+      }
       return route.continue();
     });
     const input = page.getByRole("textbox", { name: "消息" });
@@ -970,16 +1189,124 @@ test("assistant-ui 发送失败后保留草稿和附件，可再次发送", asyn
     await page.locator('input[type="file"]').setInputFiles({ name: "待发送.txt", mimeType: "text/plain", buffer: Buffer.from("保留附件") });
     await page.getByRole("button", { name: "待发送.txt", exact: true }).waitFor();
     await page.getByRole("button", { name: "发送消息" }).click();
-    await page.getByRole("status").filter({ hasText: "测试连接失败" }).waitFor();
-    await page.waitForFunction(() => document.querySelector('textarea[aria-label="消息"]').value === "需要保留的草稿");
-    await page.getByRole("button", { name: "待发送.txt", exact: true }).waitFor();
+    const bubble = page.locator(".userMessage").filter({ hasText: "需要保留的草稿" });
+    await bubble.getByText("发送中…").waitFor();
+    assert.equal(await input.inputValue(), "");
+    assert.ok(await bubble.getByText("待发送.txt").isVisible());
+    assert.ok(await input.evaluate(el => el === document.activeElement));
+    assert.equal(await page.evaluate(path => sessionStorage.getItem("draft/" + path + "/") || "", join(root, "retry")), "");
+    await input.fill("下一条草稿");
+    assert.ok(await page.getByRole("button", { name: "发送消息", exact: true }).isEnabled());
+    gate.resolve();
+    const retry = bubble.getByRole("button", { name: "发送失败，点击重试" });
+    await retry.waitFor();
+    assert.equal(await retry.getAttribute("title"), "测试连接失败");
+    assert.equal(await input.inputValue(), "下一条草稿");
+    await page.reload();
+    await retry.waitFor();
+    assert.equal(await input.inputValue(), "下一条草稿");
     await page.unroute(/\/api\/desk(?:\?.*)?$/);
-    await page.getByRole("button", { name: "发送消息" }).click();
+    await retry.click();
     await page.getByRole("link", { name: "下载 待发送.txt", exact: true }).waitFor();
     await page.getByText("测试回复", { exact: true }).waitFor();
+    // A replay after a lost receipt must not enqueue a second turn or create another attachment.
+    const replay = await ctx.request.post(url + "/api/desk", { headers: { origin: url }, data: original });
+    assert.equal(replay.status(), 200);
+    const session = (await replay.json()).sessions.find(s => s.id === original.newSessionId);
+    assert.equal(session.messages.filter(m => m.role === "user").length, 1);
+    assert.equal(session.messages[0].id, original.clientMessageId);
+    assert.equal(session.queue.length, 0);
+    assert.equal(await input.inputValue(), "下一条草稿");
   } finally { await ctx.close(); }
 });
 
+
+test("首条消息回执未到也能连续发送，保持同一个会话与提交顺序", async () => {
+  const ctx = await browser.newContext();
+  const gate = Promise.withResolvers();
+  try {
+    const page = await ctx.newPage();
+    await page.goto(url);
+    await page.getByRole("button", { name: "创建项目", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "项目名称" }).fill("连续发送");
+    await dialog.getByRole("textbox", { name: "服务器目录" }).fill(join(root, "rapid-send"));
+    await dialog.getByRole("button", { name: "创建项目", exact: true }).click();
+    const requests = [];
+    await page.route(/\/api\/desk\?/, async route => {
+      if (route.request().method() === "POST" && route.request().postDataJSON().action === "message") {
+        requests.push(route.request().postDataJSON());
+        await gate.promise;
+      }
+      return route.continue();
+    });
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    for (const text of ["先发这条", "再发这条"]) {
+      await input.fill(text);
+      await input.press("Enter");
+      const location = text === "先发这条" ? ".userMessage" : "[data-slot=message-queue]";
+      await page.locator(location).getByText(text, { exact: true }).waitFor();
+      assert.equal(await input.inputValue(), "");
+    }
+    const id = new URL(page.url()).hash.slice(1);
+    assert.deepEqual(await page.locator(".userMessage .bubble").allTextContents(), ["先发这条"]);
+    gate.resolve();
+    await page.waitForFunction(() => document.querySelectorAll(".assistantMessage .markdown").length === 2);
+    assert.deepEqual(requests.map(r => r.text), ["先发这条", "再发这条"]);
+    assert.ok(requests.every(r => (r.session || r.newSessionId) === id));
+    assert.deepEqual(await page.locator(".userMessage .bubble").allTextContents(), ["先发这条", "再发这条"]);
+  } finally { gate.resolve(); await ctx.close(); }
+});
+
+test("执行中追加消息在慢请求、失败和重试期间都留在队列，执行时才进入聊天", async () => {
+  const page = await browser.newPage();
+  const gate = Promise.withResolvers();
+  try {
+    const workspace = await mkdtemp(join(root, "pending-queue-"));
+    const post = data => page.request.post(url + "/api/desk", { headers: { origin: url }, data: { workspace, ...data } });
+    assert.ok((await post({ action: "workspace", path: workspace, name: "队列" })).ok());
+    const first = await post({ action: "message", agent: "codex", text: "等待停止测试", attachments: [] });
+    assert.ok(first.ok());
+    const sid = (await first.json()).sessions.find(s => s.workspace === workspace).id;
+    await page.goto(url + "/#" + sid);
+    await page.getByRole("button", { name: "停止生成" }).waitFor();
+    const followup = "等这轮结束再发";
+    const routePattern = /\/api\/desk\?/;
+    await page.route(routePattern, async route => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().text !== followup) return route.continue();
+      await gate.promise;
+      return route.fulfill({ status: 503, json: { error: "测试连接失败" } });
+    });
+    const input = page.getByRole("textbox", { name: "消息" });
+    await input.fill(followup);
+    await page.getByRole("button", { name: "追加提问" }).click();
+    const row = page.locator("[data-queue-id]").filter({ hasText: followup });
+    await row.getByText("发送中…").waitFor();
+    const id = await row.getAttribute("data-queue-id");
+    const bubble = page.locator(`.userMessage[data-message-id="${id}"]`);
+    assert.equal(await bubble.count(), 0);
+    assert.equal(await input.inputValue(), "");
+    assert.ok(await row.getByRole("button", { name: "补充到本轮" }).isDisabled());
+    await input.fill("保留下一条草稿");
+    gate.resolve();
+    const retry = row.getByRole("button", { name: "发送失败，点击重试" });
+    await retry.waitFor();
+    await page.reload();
+    await retry.waitFor();
+    assert.equal(await bubble.count(), 0);
+    assert.equal(await input.inputValue(), "保留下一条草稿");
+    await page.unroute(routePattern);
+    await retry.click();
+    await row.locator('button[aria-label="补充到本轮"]:enabled').waitFor();
+    assert.equal(await row.getAttribute("data-queue-id"), id);
+    assert.equal(await bubble.count(), 0);
+    await post({ action: "stop", session: sid });
+    await page.getByRole("button", { name: "继续发送", exact: true }).click();
+    await bubble.getByText(followup, { exact: true }).waitFor();
+    await row.waitFor({ state: "detached" });
+    assert.equal(await bubble.count(), 1);
+  } finally { gate.resolve(); await page.close(); }
+});
 
 test("长会话只加载最近一页，终端按需请求，翻页与导出保留完整历史", async () => {
   const ctx = await browser.newContext();
@@ -1178,7 +1505,7 @@ test("追加问题刷新保留、跨标签页同步，原生补充不打断当�
     await second.getByText("排队第一问", { exact: true }).waitFor();
     await queue.getByRole("listitem").filter({ hasText: "排队第一问" }).getByRole("button", { name: "取消这条追加问题" }).click();
     await second.getByText("排队第一问", { exact: true }).waitFor({ state: "detached" });
-    await queue.getByRole("button", { name: "补充到本轮" }).click();
+    await queue.getByRole("listitem").filter({ hasText: "排队第二问" }).getByRole("button", { name: "补充到本轮" }).click();
     await page.locator(".bubble").filter({ hasText: "排队第二问" }).waitFor();
     await page.locator(".messages .markdown").filter({ hasText: "测试回复" }).waitFor();
     await queue.waitFor({ state: "detached" });
@@ -1277,7 +1604,9 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
     for (const width of [1912, 1280, 390, 320]) {
       await page.setViewportSize({ width, height: 922 });
       const composer = await page.locator("[data-composer]").boundingBox();
-      assert.equal(composer.height, 78);
+      const desktop = width >= 768;
+      assert.equal(composer.height, desktop ? 102 : 78);
+      assert.ok(Math.abs(922 - composer.y - composer.height - (desktop ? 24 : 12)) <= 1);
       assert.equal(await page.locator("[data-composer]").evaluate(el => getComputedStyle(el).borderRadius), "16px");
       const body = await page.locator(".messages [data-slot=message]").first().boundingBox();
       assert.ok(Math.abs(composer.x - body.x) < 1 && Math.abs(composer.width - body.width) < 1);
@@ -1308,7 +1637,7 @@ test("输入框与正文同宽，权限在左模型在右；侧栏二级整理�
     await page.getByRole("menuitem", { name: "合并显示", exact: true }).click();
     assert.equal(await page.locator(".projectList").count(), 0);
     await views.click();
-    await page.getByRole("menuitem", { name: "聊天排序方式", exact: true }).hover();
+    await page.getByRole("menuitem", { name: "最近会话排序", exact: true }).hover();
     await page.getByRole("menuitem", { name: "手动排序", exact: true }).click();
     const rows = page.locator(".recentList [role=treeitem]");
     const secondTitle = await rows.nth(1).getAttribute("aria-label");
@@ -1357,6 +1686,61 @@ test("文件变更树按项目相对目录分组，同名文件分别打开各�
   } finally { await page.close(); }
 });
 
+test("实时日志展开和上翻时面板位置稳定，分段输出沿用同一行", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const id = "personal-assistant";
+  const command = { id: "current", kind: "tool", command: "npm run build", label: "终端", status: "running", hasOutput: true, outputVersion: "1" };
+  const activity = Array.from({ length: 30 }, (_, i) => ({ id: "step-" + i, kind: "tool", label: "读取文件", status: "complete" }));
+  const reply = { id: "reply", role: "assistant", text: "", startedAt: Date.now(), activity: [...activity, command] };
+  const question = { id: "question", role: "user", text: "查看构建进度\n".repeat(40) };
+  const desk = { ...review, sessions: [{ ...review.sessions[0], id, messages: [question, reply] }] };
+  let output = "正在构建";
+  try {
+    await page.addInitScript(() => {
+      window.EventSource = class {
+        constructor() { window.logStream = this; }
+        close() {}
+      };
+    });
+    await page.route("**/api/desk?*", route => route.fulfill({ json: desk }));
+    await page.route("**/messages/reply", route => route.fulfill({ json: { ...reply, activity: [{ ...command, output }] } }));
+    await page.goto(url + "/#" + id);
+    const panel = page.getByRole("region", { name: "执行日志", exact: true });
+    const viewport = panel.getByRole("region", { name: "执行日志明细" });
+    const selected = panel.getByRole("button", { name: "构建项目" });
+    await selected.click();
+    const line = await panel.getByText(output, { exact: true }).locator("..").elementHandle();
+    assert.ok(await selected.evaluate(el => {
+      const rect = el.getBoundingClientRect(), bounds = el.closest(".logViewport").getBoundingClientRect();
+      return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+    }), "从简报展开的命令仍在日志视口内");
+
+    const follow = panel.getByRole("button", { name: "跟随最新" });
+    await viewport.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await follow.waitFor({ state: "hidden" });
+    const geometry = () => panel.evaluate(el => [el.offsetHeight, el.getBoundingClientRect().top, el.closest(".messages").scrollTop]);
+    const before = await geometry();
+    await viewport.evaluate(el => el.scrollBy(0, -160));
+    await follow.waitFor();
+    assert.deepEqual(await geometry(), before, "跟随按钮出现时不会推移聊天");
+    const reading = await viewport.evaluate(el => el.scrollTop);
+
+    output += " 50%";
+    command.outputVersion = "2";
+    reply.activity.push({ id: "next", kind: "tool", label: "检查结果", status: "complete" });
+    await page.evaluate(snapshot => window.logStream.onmessage({ data: JSON.stringify(snapshot) }), desk);
+    await panel.getByText(output, { exact: true }).waitFor({ state: "attached" });
+    assert.ok(await line.evaluate(el => el.isConnected), "流式追加保留输出行及其动画状态");
+    assert.equal(await viewport.evaluate(el => el.scrollTop), reading);
+    assert.deepEqual(await geometry(), before);
+
+    await follow.click();
+    await follow.waitFor({ state: "hidden" });
+    assert.ok(await viewport.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop <= 1));
+    assert.deepEqual(await geometry(), before);
+  } finally { await page.close(); }
+});
+
 for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明与最终回答分离，日志按需加载且刷新恢复`, async () => {
   const ctx = await browser.newContext();
   try {
@@ -1376,6 +1760,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     const preview = page.locator('[data-slot="live-commentary"]');
     await preview.getByText("我会先检查项目，再运行构建。", { exact: true }).waitFor();
     assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    if (agent === "pi") await page.getByRole("button", { name: /^本轮平均输出速度 [0-9]/ }).waitFor();
     const steps = activity.locator('[data-slot="activity-preview"]');
     await steps.locator('[data-status="complete"]').filter({ hasText: "读取 SKILL.md" }).waitFor();
     await steps.locator('[data-status="active"]').filter({ hasText: "构建项目" }).waitFor();
@@ -1394,6 +1779,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
     const sid = new URL(page.url()).hash.slice(1);
     const response = await ctx.request.get(url + "/api/desk?view=workspace&session=" + sid);
     const message = (await response.json()).sessions.find(session => session.id === sid).messages.at(-1);
+    if (agent === "pi") assert.equal(message.reportedOutputTokens, 50);
     assert.ok(message.startedAt && message.finishedAt >= message.startedAt);
     assert.equal(message.runStatus, "complete");
     assert.ok(message.activity.some(entry => entry.kind === "commentary" && entry.text.includes("先检查项目")));
@@ -1663,10 +2049,61 @@ test("已选模型按 Agent 和供应商添加，搜索全选、取消和移除�
   } finally { await page.close(); }
 });
 
+test("Go 目录刷新后隐藏旧收藏和向量模型，供应商出错仍保留原生目录", async () => {
+  const page = await browser.newPage();
+  const goId = "opencode-go/kimi-k3";
+  const catalogFile = join(root, "go-models.json");
+  try {
+    await writeFile(catalogFile, JSON.stringify([...goCatalog, { id: "kimi-k3", type: "chat" }]));
+    await page.request.get(url + "/api/models?refresh=1");
+    await page.addInitScript(ids => localStorage.setItem("preferences", JSON.stringify({
+      "聊天模型": JSON.stringify({ codex: ids, pi: ids }),
+    })), [goId, "opencode-go/deepseek-v4.1-flash"]);
+    await page.goto(url);
+    await openWorkbench(page, "模型");
+    const settings = page.getByRole("dialog", { name: "设置", exact: true });
+    await settings.getByText("kimi-k3", { exact: true }).first().waitFor();
+    await writeFile(catalogFile, JSON.stringify(goCatalog));
+    await settings.getByRole("button", { name: "添加模型", exact: true }).click();
+    const add = page.getByRole("dialog", { name: "添加模型", exact: true });
+    await add.getByRole("button", { name: "重新获取模型" }).click();
+    for (const agent of ["codex", "pi"]) {
+      await add.getByLabel("Agent", { exact: true }).selectOption(agent);
+      await add.getByLabel("供应商", { exact: true }).selectOption("opencode-go");
+      await add.getByText("1 个模型").waitFor();
+      await add.getByRole("checkbox", { name: "opencode-go/deepseek-v4.1-flash" }).waitFor();
+    }
+    await add.getByRole("button", { name: "取消" }).click();
+    assert.equal(await settings.getByText("kimi-k3", { exact: true }).count(), 0);
+    await settings.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.getByRole("button", { name: /^选择运行器和模型/ }).click();
+    for (const name of ["Codex", "Pi"]) {
+      await page.getByRole("menuitem", { name, exact: true }).click();
+      await page.getByRole("menuitem", { name: "opencode-go/deepseek-v4.1-flash" }).waitFor();
+      assert.equal(await page.getByRole("menuitem", { name: goId }).count(), 0);
+    }
+    await rm(catalogFile);
+    const groups = await (await page.request.get(url + "/api/models?refresh=1")).json();
+    for (const group of groups) {
+      assert.match(group.error, /OpenCode Go/);
+      assert.ok(group.models.some(m => m.id && m.provider !== "opencode-go"));
+      assert.ok(!group.models.some(m => m.provider === "opencode-go"));
+    }
+  } finally {
+    await writeFile(catalogFile, JSON.stringify(goCatalog));
+    await page.request.get(url + "/api/models?refresh=1");
+    await page.close();
+  }
+});
+
 test("Codex 添加 OpenCode Go 后可以发送、刷新续聊并切回原供应商", async () => {
   const page = await browser.newPage();
   const model = "opencode-go/deepseek-v4.1-flash";
   try {
+    await page.route("**/api/opencode-go/quota", route => route.fulfill({ json: { windows: [
+      { period: "weekly", remainingPercent: 74, durationMinutes: 10080 },
+      { period: "monthly", remainingPercent: 59, durationMinutes: null },
+    ] } }));
     await page.goto(url);
     await openWorkbench(page, "模型");
     const settings = page.getByRole("dialog", { name: "设置", exact: true });
@@ -1699,6 +2136,9 @@ test("Codex 添加 OpenCode Go 后可以发送、刷新续聊并切回原供应�
       return (await page.request.get(url + "/api/sessions/" + id + "?view=full")).json();
     }
     await choose(model);
+    await page.getByRole("button", { name: "OpenCode Go 周额度剩余 74%" }).click();
+    await page.getByText("月额度剩余 59%", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
     const first = await send("新建 · opencode-go · deepseek-v4.1-flash");
     assert.equal(first.model, model);
     assert.ok(first.codexThread);
@@ -1714,6 +2154,37 @@ test("Codex 添加 OpenCode Go 后可以发送、刷新续聊并切回原供应�
     assert.equal(back.model, model);
     assert.notEqual(back.codexThread, native.codexThread);
   } finally { await page.close(); }
+});
+
+test("输入框闪电按轮传给 Codex，刷新保留选择，不支持的模型隐藏开关", async () => {
+  const ctx = await browser.newContext();
+  try {
+    await ctx.addInitScript(() => localStorage.setItem("preferences", JSON.stringify({ "聊天模型": "{}" })));
+    const page = await ctx.newPage();
+    await page.goto(url);
+    await page.getByRole("button", { name: "创建项目", exact: true }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "项目名称" }).fill("速度测试");
+    await dialog.getByRole("textbox", { name: "服务器目录" }).fill(join(root, "fast-mode"));
+    await dialog.getByRole("button", { name: "创建项目", exact: true }).click();
+    const bolt = page.getByRole("button", { name: "快速模式", exact: true });
+    const input = page.getByRole("textbox", { name: "消息" });
+    for (const tier of ["priority", "default"]) {
+      if (tier === "default") {
+        await page.reload();
+        await page.getByRole("button", { name: "快速模式", pressed: true }).waitFor();
+      }
+      assert.equal(await bolt.getAttribute("aria-pressed"), String(tier === "default"));
+      await bolt.click();
+      assert.equal(await input.inputValue(), "");
+      await input.fill("核对速度档");
+      await input.press("Enter");
+      await page.getByText("本轮速度 " + tier, { exact: true }).waitFor();
+    }
+    await page.getByRole("button", { name: /^选择运行器和模型/ }).click();
+    await page.getByRole("menuitem", { name: "test-deep", exact: true }).click();
+    assert.equal(await bolt.count(), 0);
+  } finally { await ctx.close(); }
 });
 
 test("已有会话恢复实际模型，新会话沿用上次模型，菜单只有列表滚动", async () => {
@@ -1793,6 +2264,121 @@ test("删除会话跨标签同步，副本独立，附件在最后一个引用�
   } finally { await ctx.close(); }
 });
 
+async function sidebarAction(page, row, label) {
+  await row.hover();
+  await row.getByRole("button", { name: /的(项目)?菜单$/ }).click();
+  const menu = page.getByRole("dialog");
+  await menu.getByRole("button", { name: label, exact: true }).click();
+  await menu.waitFor({ state: "hidden" });
+}
+
+test("项目和会话排序独立保存，拖动不改变会话归属、正文和最近列表", async () => {
+  const ctx = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce" });
+  try {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5500);
+    const read = async () => (await ctx.request.get(url + "/api/desk")).json();
+    const before = await read();
+    const [a, b] = before.workspaces;
+    const project = path => page.locator(`.projectList [data-resource-id="${path}"]`);
+    const folders = page.locator(".projectList [data-kind=folder]");
+    const rows = page.locator(".projectList [data-kind=file]:has([data-channel])");
+    const recent = page.locator(".recentList [role=treeitem]");
+    const ids = locator => locator.evaluateAll(list => list.map(el => el.dataset.resourceId));
+    const waitFirst = (kind, id) => page.waitForFunction(([kind, id]) =>
+      document.querySelector(".projectList [data-kind=" + kind + "]")?.dataset.resourceId === id, [kind, id]);
+    await page.goto(url);
+    await rows.first().waitFor();
+    const [one, two, three] = await ids(rows);
+    const oldRecent = await ids(recent);
+    await sidebarAction(page, rows.nth(2), "置顶");
+    await waitFirst("file", three);
+    await sidebarAction(page, rows.first(), "下移");
+    await waitFirst("file", one);
+    assert.deepEqual((await ids(rows)).slice(0, 3), [one, three, two]);
+    await rows.nth(1).dragTo(rows.first());
+    await waitFirst("file", three);
+    await sidebarAction(page, project(a), "置底");
+    await waitFirst("folder", b);
+    assert.deepEqual(await ids(recent), oldRecent);
+    await page.reload();
+    await waitFirst("folder", b);
+    await waitFirst("file", three);
+    await project(b).dragTo(project(a));
+    await waitFirst("folder", a);
+    assert.deepEqual(await ids(folders), [a, b]);
+    await project(b).click();
+    const other = before.sessions.find(s => s.workspace === b).id;
+    await rows.first().dragTo(project(other));
+    const bad = await ctx.request.post(url + "/api/desk", {
+      headers: { origin: url },
+      data: { action: "reorder-session", path: a, session: three, target: other, move: "after" },
+    });
+    assert.equal(bad.status(), 400);
+    const next = await read();
+    assert.deepEqual(Object.keys(next.workspaceSessionOrder), [a]);
+    assert.deepEqual(next.workspaceSessionOrder[a].slice(0, 3), [three, one, two]);
+    assert.deepEqual(next.sessions, before.sessions);
+    await sidebarAction(page, project(a), "恢复按时间排序");
+    await waitFirst("file", one);
+    assert.deepEqual(await ids(recent), oldRecent);
+  } finally { await ctx.close(); }
+});
+
+test("项目归档开关隐藏项目、最近和当前会话，重开恢复原位置和聊天记录", async () => {
+  const ctx = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce" });
+  try {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5500);
+    const read = async () => (await ctx.request.get(url + "/api/desk")).json();
+    const before = await read();
+    const path = before.workspaces[0];
+    const session = before.sessions.find(s => s.workspace === path && !s.archived);
+    await page.goto(url);
+    const project = page.locator(`.projectList [data-resource-id="${path}"]`);
+    const row = page.locator(`[data-resource-id="${session.id}"]`);
+    const recent = page.locator(".recentList [role=treeitem]");
+    const recentIds = () => recent.evaluateAll(rows => rows.map(el => el.dataset.resourceId));
+    await sidebarAction(page, recent.nth(1), "置顶");
+    const oldOrder = await recentIds();
+    await row.first().click();
+    await page.waitForFunction(id => location.hash === "#" + id, session.id);
+    await sidebarAction(page, project, "归档项目");
+    await project.waitFor({ state: "detached" });
+    await page.waitForFunction(() => !location.hash && !sessionStorage.getItem("workspace"));
+    assert.equal(await row.count(), 0);
+    await page.reload();
+    await page.locator(".projectList [data-kind=folder]").first().waitFor();
+    assert.equal(await project.count(), 0);
+    assert.equal(await row.count(), 0);
+    const [first, second] = await recentIds();
+    await sidebarAction(page, recent.nth(1), "上移");
+    await openWorkbench(page, "项目管理");
+    const section = page.locator(".projectSettings");
+    const switches = section.getByRole("switch");
+    await switches.first().waitFor();
+    assert.equal(await switches.count(), before.workspaces.length);
+    await section.getByRole("searchbox").fill(path);
+    assert.equal(await switches.count(), 1);
+    assert.equal(await switches.isChecked(), false);
+    await switches.click();
+    await section.locator('[role=switch][aria-checked=true]').waitFor();
+    await switches.click();
+    await section.locator('[role=switch][aria-checked=false]').waitFor();
+    await switches.click();
+    await section.locator('[role=switch][aria-checked=true]').waitFor();
+    await page.keyboard.press("Escape");
+    await project.waitFor();
+    await page.locator(`.recentList [data-resource-id="${session.id}"]`).waitFor();
+    assert.deepEqual(await recentIds(), oldOrder.map(id => id === first ? second : id === second ? first : id));
+    const after = await read();
+    assert.deepEqual(after.workspaces, before.workspaces);
+    assert.deepEqual(after.sessions, before.sessions);
+    assert.deepEqual(after.jobs, before.jobs);
+    assert.deepEqual(after.archivedWorkspaces, []);
+  } finally { await ctx.close(); }
+});
+
 test("项目菜单可新建与删除，删除项目保留已有聊天", async () => {
   const ctx = await browser.newContext();
   try {
@@ -1806,7 +2392,7 @@ test("项目菜单可新建与删除，删除项目保留已有聊天", async ()
     const menu = page.getByRole("dialog");
     await menu.getByRole("button", { name: "新建会话" }).waitFor();
     assert.equal(await menu.evaluate(el => getComputedStyle(el).width), "160px");
-    assert.deepEqual(await menu.getByRole("button").allTextContents(), ["新建会话", "删除"]);
+    assert.deepEqual(await menu.getByRole("button").allTextContents(), ["置顶", "上移", "下移", "置底", "新建会话", "归档项目", "删除"]);
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
     await group.getByRole("button", { name: /的项目菜单$/ }).click();
@@ -1921,6 +2507,8 @@ for (const mobile of [false, true]) test(`个人助手从历史位置${mobile ? 
     if (mobile) await sendButton.tap();
     else await input.press("Enter");
     await atBottom();
+    await viewport.locator(".userMessage").getByText("活动记录测试", { exact: true }).waitFor();
+    assert.equal(await input.inputValue(), "");
     allowSend.resolve();
     await page.locator(".bubble").getByText("活动记录测试", { exact: true }).waitFor();
     await page.getByText("我会先检查项目，再运行构建。", { exact: true }).first().waitFor();
@@ -2190,6 +2778,50 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
   } finally { await ctx.close(); }
 });
 
+test("历史选择题、原生提问和工作记录按时间落在各次补充之前，刷新后仍可核对输出", async () => {
+  const db = new DatabaseSync(join(root, "workspace.sqlite"));
+  const sid = "steer-timeline";
+  try {
+    const desk = readStoredDesk(db);
+    const messages = [
+      { id: "start", role: "user", text: "准备演示" },
+      { id: "first", role: "user", steered: true, createdAt: 20, text: "使用样例甲" },
+      { id: "second", role: "user", steered: true, createdAt: 40, text: "补充样例乙" },
+      { id: "run", role: "assistant", createdAt: 40, startedAt: 1, finishedAt: 55,
+        runStatus: "complete", text: "演示结束。",
+        activity: [
+          { id: "q", kind: "question", label: "选择样例", observedAt: 10, questions: [{ id: "choice", question: "使用哪个样例？" }] },
+          { id: "check", label: "运行测试", kind: "tool", command: "npm test", status: "complete", observedAt: 25, output: "样例通过" },
+        ],
+        questionReplies: { q: { answers: { choice: "甲" } } },
+        requests: [
+          { id: "check-first", kind: "question", title: "演示确认", status: "answered", observedAt: 15, questions: [{ id: "ok", question: "确认采用该样例吗？" }], answers: { ok: "确认" } },
+          { id: "native", kind: "question", title: "确认范围", status: "answered", observedAt: 30, questions: [{ id: "scope", question: "还要补充范围吗？" }], answers: { scope: "需要" } },
+          { id: "later", kind: "question", title: "结束确认", status: "answered", observedAt: 48, questions: [{ id: "end", question: "可以结束吗？" }], answers: { end: "可以" } },
+        ] },
+    ];
+    desk.sessions.unshift({ id: sid, workspace: desk.workspaces[0], title: "分段回放", messages });
+    db.prepare("UPDATE desks SET body=? WHERE id='personal'").run(JSON.stringify(desk));
+  } finally { db.close(); }
+  const page = await browser.newPage();
+  try {
+    await page.goto(url + "/#" + sid);
+    for (const reload of [false, true]) {
+      if (reload) await page.reload();
+      const transcript = page.getByRole("region", { name: "对话记录" });
+      await transcript.getByText("演示结束。", { exact: true }).waitFor();
+      const order = await transcript.locator(".agentRequest, .userMessage .bubble").allTextContents();
+      assert.equal(order.length, 7);
+      for (const [i, value] of ["准备演示", "使用哪个样例？", "确认采用该样例吗？", "使用样例甲", "还要补充范围吗？", "补充样例乙", "可以结束吗？"].entries())
+        assert.ok(order[i].includes(value), value);
+      const beforeSecond = transcript.getByLabel("补充前的工作记录").filter({ hasText: "还要补充范围吗？" });
+      await beforeSecond.getByRole("button", { name: /补充前的工作步骤/ }).click();
+      await beforeSecond.getByRole("button", { name: "运行测试", exact: true }).click();
+      await beforeSecond.getByText("样例通过", { exact: true }).waitFor();
+    }
+  } finally { await page.close(); }
+});
+
 for (const live of [true, false]) test("Codex 异步选项在" + (live ? "运行中补充" : "结束后续聊") + "并保存回执", async () => {
   const ctx = await browser.newContext();
   try {
@@ -2217,6 +2849,11 @@ for (const live of [true, false]) test("Codex 异步选项在" + (live ? "运行
     if (live) {
       await page.locator('[data-slot="saved-commentary"]').getByText("已有的规范已整理。", { exact: true }).waitFor();
       assert.ok(saved.messages.every(message => !message.text.includes("半截回答")));
+      const cardBeforeInput = await page.locator(".agentRequest").evaluate(card => {
+        const input = document.querySelector(".userMessage:has(.muted) .bubble");
+        return input && !!(card.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      assert.equal(cardBeforeInput, true);
     }
     assert.equal(await page.locator(".assistantMessage .markdown").filter({ hasText: "下一步怎么做？\n-" }).count(), 0);
     const duplicate = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: {
@@ -2312,9 +2949,10 @@ test("模型思考档位按原生能力切换，选择真正传给运行器，�
     await page.getByRole("menu", { name: "配置思考强度" }).getByRole("menuitemradio", { name: "高", exact: true }).click();
     await page.keyboard.press("Escape");
     const desk = await (await ctx.request.get(url + "/api/desk")).json();
-    for (const [agent, model, effort, levels] of [
-      ["codex", "test-deep", "max", ["high", "max"]],
-      ["pi", "test/pi-fast", "low", ["off", "low"]],
+    for (const [agent, model, effort, label, levels] of [
+      ["codex", "test-deep", "max", "最大", ["high", "max", "persistent"]],
+      ["codex", "test-deep", "persistent", "持续", ["high", "max", "persistent"]],
+      ["pi", "test/pi-fast", "low", "低", ["off", "low"]],
     ]) {
       const result = await (await ctx.request.get(url + "/api/model-capabilities?" + new URLSearchParams({ agent, model }))).json();
       assert.deepEqual(result.levels, levels);
@@ -2327,7 +2965,14 @@ test("模型思考档位按原生能力切换，选择真正传给运行器，�
       await page.locator(".assistantMessage .markdown").filter({ hasText: "effort:" + effort }).waitFor();
       await page.reload();
       const effortButton = page.getByRole("button", { name: "配置思考强度" });
-      await effortButton.getByText(effort === "max" ? "最大" : "低", { exact: true }).waitFor();
+      await effortButton.getByText(label, { exact: true }).waitFor();
+      if (effort === "persistent") {
+        await effortButton.click();
+        const option = page.getByRole("menuitemradio", { name: label, exact: true, checked: true });
+        await option.waitFor();
+        assert.match(await option.getAttribute("title"), /长任务|验证结果/);
+        await page.keyboard.press("Escape");
+      }
       const invalid = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: {
         action: "message", workspace: desk.workspaces[0], text: "非法档位", attachments: [], agent, model, effort: "invented", permission: "完全权限",
       } });
@@ -2494,7 +3139,8 @@ for (const agent of ["codex", "pi"]) test(`${agent} 个人助手连续插队，�
     await input.press("Enter");
     await queue.getByText(second, { exact: true }).waitFor();
     assert.equal(await transcript.locator('[data-slot="saved-commentary"]').count(), 0);
-    await queue.getByRole("button", { name: "补充到本轮" }).click();
+    await queue.getByRole("listitem").filter({ hasText: second }).getByRole("button", { name: "补充到本轮" }).click();
+    await queue.getByText("不能插队", { exact: true }).waitFor({ state: "detached" });
     for (const reload of [false, true]) {
       if (reload) await page.reload();
       await transcript.locator('[data-slot="live-commentary"]').getByText(progress2, { exact: true }).waitFor();
@@ -2606,4 +3252,151 @@ test("个人助手扫码登录可重新生成、确认配对码并完成，TG �
     await page.getByLabel("Telegram Bot Token").waitFor();
     assert.equal(await page.getByRole("button", {name: /扫码登录/}).count(), 0);
   } finally { await page.close(); }
+});
+
+test("Codex 聊天各自驻留，设置立即释放后以新进程续接原线程", async () => {
+  const page = await browser.newPage();
+  const api = page.request;
+  const origin = { Origin: url };
+  const desk = await (await api.get(url + "/api/desk")).json();
+  const workspace = desk.workspaces[0];
+  async function probe(session) {
+    const response = await api.post(url + "/api/desk", { headers: origin, data: {
+      action: "message", workspace, session, text: "核对驻留进程", agent: "codex", attachments: [],
+    } });
+    assert.equal(response.status(), 200);
+    const submitted = await response.json();
+    const id = session || submitted.sessions.find(s => s.title === "核对驻留进程").id;
+    for (let i = 0; i < 120; i++) {
+      const s = await (await api.get(url + "/api/sessions/" + id + "?view=full")).json();
+      const reply = s.messages.at(-1);
+      if (reply?.finishedAt && !s.running) {
+        assert.equal(reply.runStatus, "complete");
+        assert.match(reply.text, /^\d+$/);
+        return { id, thread: s.codexThread, pid: Number(reply.text) };
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw Error("驻留测试等待回答超时");
+  }
+  try {
+    assert.deepEqual(await (await api.get(url + "/api/codex/idle")).json(), { minutes: 10 });
+    const first = await probe();
+    const other = await probe();
+    assert.notEqual(first.id, other.id);
+    assert.notEqual(first.pid, other.pid);
+    assert.deepEqual(await probe(first.id), first);
+    await page.goto(url);
+    await openWorkbench(page, "通用设置");
+    await page.getByTitle("Codex 空闲驻留时间", { exact: true }).click();
+    await page.getByRole("menuitem", { name: "立即释放", exact: true }).click();
+    await page.getByRole("button", { name: "立即释放", exact: true }).waitFor();
+    for (const pid of [first.pid, other.pid]) {
+      for (let i = 0; i < 100; i++) {
+        try { process.kill(pid, 0); } catch { break; }
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+    }
+    const cold = await probe(first.id);
+    assert.equal(cold.thread, first.thread);
+    assert.notEqual(cold.pid, first.pid);
+    await page.reload();
+    await openWorkbench(page, "通用设置");
+    await page.getByRole("button", { name: "立即释放", exact: true }).waitFor();
+  } finally {
+    await api.put(url + "/api/codex/idle?minutes=10", { headers: origin });
+    await page.close();
+  }
+});
+
+test("助手卡片切换隔离草稿和消息，支持筛选、编辑头像和手机切换", async () => {
+  const ctx = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(6000);
+    const button = name => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
+    const name = dialog.getByRole("textbox", { name: "会话名称" });
+    const cards = page.locator(".personalCard");
+    const active = title => page.locator(".personalHeading").getByText(title, { exact: true }).waitFor();
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    async function create(title, agent, avatar) {
+      await button("新建助手会话").click();
+      await name.fill(title);
+      await dialog.getByRole("button", { name: agent, exact: true }).click();
+      if (avatar) await button(avatar).click();
+      await button("创建").click();
+      await active(title);
+      return new URL(page.url()).hash.slice(1);
+    }
+    await page.goto(url);
+    await button("个人助手").click();
+    await cards.filter({ hasText: "IM" }).waitFor();
+    const pi = await create("旅行规划", "Pi", "蓝鲸 · 出行");
+    await input.fill("查出行计划");
+    await input.press("Enter");
+    await page.locator(".assistantMessage").filter({ hasText: "Pi 测试回复" }).waitFor();
+    await input.fill("下一条行程");
+    const codex = await create("读书", "Codex");
+    assert.notEqual(pi, codex);
+    assert.equal(await input.inputValue(), "");
+    assert.equal(await page.locator(".userMessage").count(), 0);
+    await input.fill("待整理的书单");
+    await page.locator(".personalFilters").getByText("Pi", { exact: true }).click();
+    assert.equal(await cards.filter({ hasText: "读书" }).count(), 0);
+    await button("打开会话 · 旅行规划").click();
+    await active("旅行规划");
+    await page.locator(".userMessage").filter({ hasText: "查出行计划" }).waitFor();
+    assert.equal(await input.inputValue(), "下一条行程");
+    await button("会话操作").click();
+    await page.getByRole("menuitem", { name: "编辑助手会话" }).click();
+    assert.equal(await button("蓝鲸 · 出行").getAttribute("aria-pressed"), "true");
+    await name.fill("出行手记");
+    await button("白龙 · 阅读").click();
+    await dialog.getByRole("button", { name: "保存", exact: true }).click();
+    await active("出行手记");
+    await page.reload();
+    await active("出行手记");
+    const data = await (await ctx.request.get(url + "/api/desk")).json();
+    const trip = data.sessions.find(s => s.id === pi);
+    assert.equal(trip.personal.portrait, 2);
+    assert.equal(trip.agent, "pi");
+    assert.ok(trip.piSession);
+    assert.equal(data.sessions.find(s => s.id === codex).messages.length, 0);
+    assert.equal(data.sessions.find(s => s.id === "personal-assistant").messages.length, 0);
+    await page.getByRole("searchbox", { name: "搜索助手会话" }).fill("出行");
+    assert.equal(await cards.count(), 1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button("切换助手会话").click();
+    await dialog.getByRole("button", { name: "打开会话 · 读书" }).click();
+    await active("读书");
+    assert.equal(await input.inputValue(), "待整理的书单");
+    assert.equal(await page.locator(".assistantMessage").count(), 0);
+  } finally { await ctx.close(); }
+});
+
+test("项目会话移入个人助手再移回时保留工作目录、线程和历史", async () => {
+  const ctx = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce" });
+  try {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(url);
+    const row = page.locator(".projectList [data-kind=file]:has([data-channel])").first();
+    const id = await row.getAttribute("data-resource-id");
+    const read = async () => (await (await ctx.request.get(url + "/api/desk")).json()).sessions.find(s => s.id === id);
+    const before = await read();
+    await sidebarAction(page, row, "移入个人助手");
+    await page.locator('.personalCard[aria-current=true]').waitFor();
+    assert.equal(new URL(page.url()).hash, "#" + id);
+    assert.equal(await page.locator(`.projectList [data-resource-id="${id}"], .recentList [data-resource-id="${id}"]`).count(), 0);
+    assert.deepEqual(await read(), { ...before, personal: { fromProject: true } });
+    await page.reload();
+    await page.locator(".personalHeading").waitFor();
+    await page.getByRole("button", { name: "会话操作" }).click();
+    await page.getByRole("menuitem", { name: "移回项目" }).click();
+    await page.locator(`.projectList [data-resource-id="${id}"]`).waitFor();
+    assert.deepEqual(await read(), before);
+    assert.equal(await page.locator(".personalList").count(), 0);
+  } finally { await ctx.close(); }
 });

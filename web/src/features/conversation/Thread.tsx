@@ -5,7 +5,9 @@ import {
   MotionButton,
   type MessageScrollerControls,
 } from "@thindesk/ui";
-import { PERSONAL_SESSION_ID } from "../../../../shared/workspace";
+import { isPersonal } from "../../../../shared/workspace";
+import { BracketTitle, RegistrationStrip } from "@endfield-ui/react";
+import { useSkin } from "../../app/skin";
 import "./conversation.css";
 import { ArrowDown } from "lucide-react";
 import { ThreadPrimitive } from "@assistant-ui/react";
@@ -16,15 +18,19 @@ import type { Session } from "../../../../shared/workspace";
 import { useText } from "../../app/locale/text";
 import { sum, tokensOf } from "../usage";
 import { Icon } from "../../components/Icon";
-import { TranscriptMessage } from "./TranscriptMessage";
+import { steerTimeline } from "./steerTimeline";
+import { BeforeSteer, TranscriptMessage } from "./TranscriptMessage";
+import { PersonalHeading } from "../personal/Portrait";
 import { ProjectImageSession } from "./ChatImage";
 
 type Props = {
   scrollerControls: React.RefObject<MessageScrollerControls | null>;
   headerActions: React.ReactNode;
   headerStats: React.ReactNode;
+  projectLabel?: string;
   toggleLabel: string;
   session: Session;
+  outgoing: React.ReactNode;
   recover: (
     message: string,
     action: "retry-turn" | "continue-turn",
@@ -43,8 +49,10 @@ export function Thread({
   scrollerControls,
   headerActions,
   headerStats,
+  projectLabel,
   toggleLabel,
   session,
+  outgoing,
   recover,
   loadEarlier,
   historyLoading,
@@ -57,10 +65,13 @@ export function Thread({
   replyDisplay,
 }: Props) {
   const tr = useText();
+  const skin = useSkin();
   const [selected, setTab] = useState("对话");
   const [contextId, setContextId] = useState("");
   const [pinned, setPinned] = useState(true);
   const tab = codeViews ? selected : "对话";
+  const personal = isPersonal(session) ? session : undefined;
+  const showTitle = projectLabel && !session.messageOffset && tab === "对话";
   const scroll = useRef<HTMLElement>(null);
   const prependObserver = useRef<MutationObserver | null>(null);
   useLayoutEffect(() => () => prependObserver.current?.disconnect(), []);
@@ -95,6 +106,7 @@ export function Thread({
       new Map(session.messages.map((message, index) => [message.id, index])),
     [session.messages],
   );
+  const timeline = useMemo(() => steerTimeline(session.messages), [session.messages]);
   const lastUser = session.messages.findLastIndex((m) => m.role === "user");
   const lastReply = session.messages.findLastIndex(
     (m) => m.role === "assistant" && m.text,
@@ -130,9 +142,9 @@ export function Thread({
     <ProjectImageSession.Provider value={session.id}>
       <ChatAppHeader
         toggleLabel={toggleLabel}
-        title={session.title}
+        title={personal ? <PersonalHeading session={personal} /> : showTitle ? projectLabel : session.title}
         stats={headerStats}
-        subtitle={[
+        subtitle={personal ? undefined : [
           session.channel || "网页",
           session.agent === "pi" ? "Pi" : session.agent ? "Codex" : undefined,
         ]
@@ -196,6 +208,16 @@ export function Thread({
         onFollowChange={setPinned}
         smooth={false}
       >
+        {showTitle && (
+          <div className="threadTitle">
+            {skin === "endfield-ii" ? (
+              <>
+                <BracketTitle level={1} title={session.title} animate={false}>{session.title}</BracketTitle>
+                <RegistrationStrip rule />
+              </>
+            ) : <h1 title={session.title}>{session.title}</h1>}
+          </div>
+        )}
         {!!session.messageOffset && (
           <div className="historyLoader [overflow-anchor:none]">
             <Button
@@ -225,10 +247,22 @@ export function Thread({
                 const index = positions.get(message.id) ?? -1;
                 const m = session.messages[index];
                 if (!m) return null;
+                const prior = timeline.before.get(m.id);
                 return (
+                  <>
+                    {prior && (
+                      <BeforeSteer
+                        message={prior}
+                        personal={personal}
+                        running={!!session.running && prior.id === session.messages.at(-1)?.id}
+                        expanded={stepDisplay === "完全展开" || tab === "轨迹"}
+                        hidden={stepDisplay === "简洁" && tab !== "轨迹"}
+                      />
+                    )}
                   <TranscriptMessage
                     workspace={session.workspace}
                     message={m}
+                    currentEvents={timeline.after.get(m.id)}
                     recover={
                       !session.running && m.id === session.messages.at(-1)?.id
                         ? (action) => recover(m.id, action)
@@ -255,7 +289,7 @@ export function Thread({
                         : undefined
                     }
                     branch={branch && (() => branch(m.id))}
-                    personal={session.id === PERSONAL_SESSION_ID}
+                    personal={personal}
                     turnUsage={
                       index === 1 && session.sampleUsage
                         ? {
@@ -282,9 +316,11 @@ export function Thread({
                     }
                     answer={answer}
                   />
+                  </>
                 );
               }}
             </ThreadPrimitive.Messages>
+            {tab === "对话" && outgoing}
           </MessageGroup>
         )}
         {!pinned && (

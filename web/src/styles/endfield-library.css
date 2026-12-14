@@ -1,0 +1,13 @@
+/* Separate Tailwind compilation. Endfield resets the color and type scales in
+   its own theme, so keep its defaults below beUI and skip global Preflight. */
+@layer endfield, theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(endfield);
+@import "@endfield-ui/react/theme.css" layer(endfield);
+@import "@endfield-ui/react/utilities.css";
+@source "../../../node_modules/@endfield-ui/react/src/lib";
+@source "../../../node_modules/@endfield-ui/react/src/components/{bracket-title,button,ghost-text,input,list,registration-strip,section-title,spinner,stat,tag,textarea}";
+@layer utilities {
+  :where([data-skin="endfield-ii"], [data-slot="endfield-insights"]) {
+    @tailwind utilities source(none);
+  }
+}

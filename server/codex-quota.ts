@@ -1,4 +1,4 @@
-import type { CodexQuotaWindow } from "../shared/codex-quota.ts";
+import type { QuotaWindow } from "../shared/quota.ts";
 import { cliRpc } from "./cli-rpc.ts";
 
 interface NativeWindow {
@@ -18,10 +18,10 @@ interface RateLimits {
   rateLimitsByLimitId?: Record<string, NativeSnapshot>;
 }
 
-function quotaWindows(response: RateLimits): CodexQuotaWindow[] {
+function quotaWindows(response: RateLimits): QuotaWindow[] {
   const snapshot = response?.rateLimitsByLimitId?.codex ?? response?.rateLimits;
   if (!snapshot || (snapshot.limitId && snapshot.limitId !== "codex")) return [];
-  const windows: CodexQuotaWindow[] = [];
+  const windows: QuotaWindow[] = [];
   for (const window of [snapshot.primary, snapshot.secondary]) {
     const used = window?.usedPercent;
     if (typeof used !== "number" || !Number.isFinite(used) || used < 0 || used > 100) continue;
@@ -34,7 +34,7 @@ function quotaWindows(response: RateLimits): CodexQuotaWindow[] {
   return windows;
 }
 
-let cached: Promise<CodexQuotaWindow[]> | undefined;
+let cached: Promise<QuotaWindow[]> | undefined;
 let expiresAt = 0;
 
 export function readCodexQuota() {

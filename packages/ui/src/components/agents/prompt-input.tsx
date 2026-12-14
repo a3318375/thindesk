@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type FormEvent,
   type ComponentPropsWithRef,
+  type ComponentType,
   type RefObject,
   type KeyboardEvent,
   type ReactNode,
@@ -80,6 +81,8 @@ export interface PromptInputProps extends Omit<
   trailingActions?: ReactNode;
   aboveInput?: ReactNode;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  inputComponent?: "textarea" | ComponentType<ComponentPropsWithRef<"textarea">>;
+  submitComponent?: ComponentType<{ disabled: boolean; label: string; queued: boolean }>;
   formProps?: ComponentPropsWithRef<"form">;
   canSubmit?: boolean;
   queueWhileLoading?: boolean;
@@ -104,6 +107,7 @@ export function PromptInput({
   minRows = 2,
   maxRows = 8,
   leadingAction, trailingActions, aboveInput, formProps, textareaRef: externalInput,
+  inputComponent: Input = "textarea", submitComponent: Submit,
   canSubmit: allowed, queueWhileLoading = false,
   labels,
   className,
@@ -142,11 +146,11 @@ export function PromptInput({
     );
     const height = `${nextHeight}px`;
     if (textarea.style.height !== height) textarea.style.height = height;
-  }, [currentValue, maxRows, minRows]);
+  }, [currentValue, maxRows, minRows, textareaRef]);
 
   useLayoutEffect(() => {
     resizeTextarea();
-  }, [resizeTextarea]);
+  }, [resizeTextarea, Input]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -155,7 +159,7 @@ export function PromptInput({
     observer.observe(textarea);
     if (measurementRef.current) observer.observe(measurementRef.current);
     return () => observer.disconnect();
-  }, [resizeTextarea]);
+  }, [resizeTextarea, Input, textareaRef]);
 
   const setValue = (next: string) => {
     if (value === undefined) setInternalValue(next);
@@ -211,7 +215,7 @@ export function PromptInput({
       >
         {`${currentValue}\u200b`}
       </div>
-      <textarea
+      <Input
         ref={textareaRef}
         value={currentValue}
         disabled={disabled}
@@ -221,7 +225,7 @@ export function PromptInput({
         {...textareaProps}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
-        className="scrollbar-hide block w-full resize-none overflow-y-auto border-0 bg-transparent px-2 py-0 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/55"
+        className={Input === "textarea" ? "scrollbar-hide block w-full resize-none overflow-y-auto border-0 bg-transparent px-2 py-0 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/55" : undefined}
       />
 
       <div className="mt-1 flex min-h-8 items-center gap-1">
@@ -330,6 +334,7 @@ export function PromptInput({
 
         <div className="ml-auto flex min-w-0 items-center gap-1">
         {trailingActions}
+        {(!Submit || loading) && (
         <Button
           type={loading ? "button" : "submit"}
           size="icon"
@@ -355,7 +360,11 @@ export function PromptInput({
             </motion.span>
           </AnimatePresence>
         </Button>
-        {loading && queueWhileLoading && canSubmit && (
+        )}
+        {Submit && (!loading || canSubmit) && (
+          <Submit disabled={!canSubmit} label={t("send")} queued={loading} />
+        )}
+        {!Submit && loading && queueWhileLoading && canSubmit && (
           <Button type="submit" size="icon" aria-label={t("send")} className="size-8 shrink-0 rounded-full">
             <ArrowUp className="size-4" />
           </Button>

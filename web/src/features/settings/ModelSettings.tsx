@@ -5,7 +5,7 @@ import { readModels, useModels } from "../../api/models";
 import { Dialog } from "../../components/Overlay";
 import { Button, Checkbox, Input } from "../../components/ui";
 import { ModelIcon } from "../../components/ModelIcon";
-import { modelChoices, readVisibleModels, type VisibleModels } from "./modelVisibility";
+import { modelChoices, readVisibleModels, unavailableGoModel, type VisibleModels } from "./modelVisibility";
 
 function providerName(agent: AgentId, provider?: string) {
   if (!provider) return agent === "codex" ? "OpenAI" : "当前 CLI 配置";
@@ -112,6 +112,9 @@ export function ModelSettings({ preference, change }: {
 }) {
   const { groups, loading, error } = useModels();
   const selected = readVisibleModels(preference, groups);
+  const visibleGroups = groups.map(group => ({
+    group, ids: selected[group.id].filter(id => !unavailableGoModel(id, group)),
+  })).filter(({ ids }) => ids.length);
   const [adding, setAdding] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -121,9 +124,7 @@ export function ModelSettings({ preference, change }: {
         <Button variant="primary" ref={trigger} onClick={() => setAdding(true)}><Plus size={15} />添加模型</Button>
       </header>
       {error && <p role="alert">{error}</p>}
-      {groups.map(group => {
-        const ids = selected[group.id];
-        if (!ids.length) return null;
+      {visibleGroups.map(({ group, ids }) => {
         const models = new Map(modelChoices(group).map(model => [model.id, model]));
         return <section className="modelSettingsGroup" key={group.id} aria-label={group.name + " 已选模型"}>
           <header><h3>{group.name}</h3><small>{ids.length}</small>
@@ -136,13 +137,13 @@ export function ModelSettings({ preference, change }: {
               <ModelIcon agent={group.id} provider={model?.provider} />
               <span><span>{name}</span><small>{group.available && model ? providerName(group.id, model.provider) : "当前目录不可用"}</small></span>
               <Button variant="ghost" aria-label={"移除 " + name} title="移除" onClick={() => change({
-                ...selected, [group.id]: ids.filter(item => item !== id),
+                ...selected, [group.id]: selected[group.id].filter(item => item !== id),
               })}><X size={15} /></Button>
             </div>;
           })}
         </section>;
       })}
-      {!selected.codex.length && !selected.pi.length && !error && <p>{loading ? "正在读取模型…" : "还没有已选模型"}</p>}
+      {!visibleGroups.length && !error && <p>{loading ? "正在读取模型…" : "还没有已选模型"}</p>}
       {adding && <AddModels groups={groups} selected={selected} loading={loading} error={error} trigger={trigger.current}
         close={() => setAdding(false)} apply={next => { change(next); setAdding(false); }} />}
     </section>

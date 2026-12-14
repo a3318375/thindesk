@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 500" fill="none" stroke="black" stroke-width="1">
+  <defs>
+    <path id="ridge" d="M20 -120 C-35 56 255 21 172 169 S53 312 154 401 S295 537 152 624"/>
+    <g id="slope">
+      <use href="#ridge"/>
+      <use href="#ridge" transform="translate(18 3)"/>
+      <use href="#ridge" transform="translate(37 8)"/>
+      <use href="#ridge" transform="translate(61 11)"/>
+      <use href="#ridge" transform="translate(87 11)"/>
+    </g>
+    <radialGradient id="fade" cx="1" cy="0" r="1">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edge"><rect width="640" height="500" fill="url(#fade)"/></mask>
+  </defs>
+  <g mask="url(#edge)">
+    <use href="#slope"/>
+    <use href="#slope" transform="translate(120 10)"/>
+    <use href="#slope" transform="translate(230 14) scale(.86 1.1)"/>
+    <use href="#slope" transform="translate(308 19) scale(1 1.2)"/>
+    <use href="#slope" transform="translate(429 34) scale(1.1 1.16)"/>
+  </g>
+</svg>

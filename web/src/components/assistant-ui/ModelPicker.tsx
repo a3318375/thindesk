@@ -19,9 +19,9 @@ import type {
   AgentModel,
 } from "../../../../shared/models";
 
-import { useModels } from "../../api/models";
+import { readModels, useModels } from "../../api/models";
 import { ModelIcon } from "../ModelIcon";
-import { modelChoices, readVisibleModels } from "../../features/settings/modelVisibility";
+import { modelChoices, readVisibleModels, unavailableGoModel } from "../../features/settings/modelVisibility";
 
 export function ModelPicker({
   triggerRef, preference,
@@ -38,13 +38,14 @@ export function ModelPicker({
   const [query, setQuery] = useState("");
   const selected = groups.find((group) => group.id === options.agent);
   const model = selected?.models.find((model) => model.id === options.model);
-  const label = !selectionReady
+  const runner = options.agent === "pi" ? "Pi" : "Codex";
+  const modelLabel = !selectionReady
     ? "读取会话模型…"
-    : (options.agent === "pi" ? "Pi" : "Codex") +
-      " · " +
-      ((options.model && model?.name) ||
+    : ((options.model && model?.name) ||
         options.model ||
-        (groups.length ? "CLI 默认模型" : "读取模型…"));
+        (groups.length ? "CLI 默认模型" : "读取模型…")) +
+      (unavailableGoModel(options.model, selected) ? "（当前目录不可用）" : "");
+  const label = selectionReady ? runner + " · " + modelLabel : modelLabel;
   useEffect(
     () =>
       aui.modelContext.register({
@@ -57,7 +58,7 @@ export function ModelPicker({
   const current = groups.find((group) => group.id === stage);
   const allowed = readVisibleModels(preference, groups)[stage];
   const models = current?.available ? modelChoices(current) : [];
-  if (current?.available && options.agent === stage && options.model && !models.some(model => model.id === options.model))
+  if (current?.available && options.agent === stage && options.model && !options.model.startsWith("opencode-go/") && !models.some(model => model.id === options.model))
     models.unshift({ id: options.model, name: options.model });
   const visible = models.filter(model => allowed.includes(model.id));
   const matches = visible.filter(model =>
@@ -67,6 +68,7 @@ export function ModelPicker({
     configure({
       ...options,
       agent: stage,
+      fastMode: stage === options.agent && model.id === options.model ? options.fastMode : undefined,
       effort:
         stage === options.agent && model.id === options.model
           ? options.effort
@@ -109,6 +111,7 @@ export function ModelPicker({
       open={open}
       onOpenChange={(value) => {
         setOpen(value);
+        if (value) void readModels().catch(() => {});
         if (!value) {
           setStage(null);
           setQuery("");
@@ -130,7 +133,7 @@ export function ModelPicker({
           ) : (
             <Code2 size={14} />
           )}
-          <span className="truncate">{label}</span>
+          <span className="truncate">{selectionReady && <span className="runnerLabel">{runner} · </span>}{modelLabel}</span>
           <ChevronDown size={12} />
         </MotionButton>
       </MorphPopoverTrigger>

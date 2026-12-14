@@ -6,10 +6,12 @@ import {
   type MessageScrollerControls,
 } from "@thindesk/ui";
 import { DocumentLinks } from "../features/panels/DocumentPreview";
+import { clientId, hasPendingTurn, hasReceipt, useMessageOutbox, type OutgoingMessage } from "../api/messageOutbox";
 import { reconcileDesk } from "../api/reconcileDesk";
 import { AssistantProvider } from "../features/conversation/AssistantProvider";
 import { Button } from "../components/ui";
 import { RecentSessions } from "../features/workspace/RecentSessions";
+import { SkinContext, fontFor, skinFor } from "./skin";
 import { TextContext, textFor, languages, languageTags } from "./locale/text";
 import {
   Shortcuts,
@@ -18,10 +20,11 @@ import {
 } from "../features/settings/Shortcuts";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   emptyDesk,
   PERSONAL_SESSION_ID,
+  isPersonal,
   messageCountOf,
   workspaceName,
   type Desk,
@@ -29,20 +32,24 @@ import {
 } from "../../../shared/workspace";
 import {
   deskRequest,
-  encodeAttachments,
   workspaceUrl,
   sessionRequest,
 } from "../api/desk";
 import { Icon } from "../components/Icon";
-import { Menu, type Popover, type MenuItem } from "../components/Overlay";
+import { Dialog, Menu, type Popover, type MenuItem } from "../components/Overlay";
 import { Sidebar } from "../features/workspace/Sidebar";
 import { Picker } from "../features/workspace/Picker";
 import { Composer } from "../features/composer/Composer";
 import { modelPreference } from "../features/settings/modelVisibility";
 import { Settings, defaultChatFontSize, type Preferences } from "../features/settings/Settings";
 import { Jobs } from "../features/panels/Jobs";
-import { ThreadUsage } from "../features/conversation/ThreadUsage";
-import { CodexQuota } from "../features/conversation/CodexQuota";
+import { OutgoingMessageRow } from "../features/conversation/UserBubble";
+import { MessagesSquare } from "lucide-react";
+import { PersonalList } from "../features/personal/PersonalList";
+import { PersonalDialog } from "../features/personal/PersonalDialog";
+import { PersonalHeading } from "../features/personal/Portrait";
+import { ContextUsageButton, ThreadUsage } from "../features/conversation/ThreadUsage";
+import { AccountQuota } from "../features/conversation/AccountQuota";
 import { Insights } from "../features/insights/Insights";
 import { Inspector } from "../features/panels/Inspector";
 const Thread = lazy(() =>
@@ -50,13 +57,17 @@ const Thread = lazy(() =>
     default: m.Thread,
   })),
 );
+import "../styles/endfield-library.css";
 import "../styles/elements.css";
 import "../styles/theme.css";
 import "../styles/desk.css";
+import "../styles/endfield.css";
+import "../styles/endfield-ii.css";
 
 function App() {
+  const discardedDraftScope = useRef<string | null>(null);
   const messageScroller = useRef<MessageScrollerControls>(null);
-  const [desk, setDesk] = useState<Desk>(emptyDesk),
+  const [serverDesk, setDesk] = useState<Desk>(emptyDesk),
     [page, setPage] = useState("会话"),
     [dialog, setDialog] = useState(""),
     [popup, setPopup] = useState<Popover | null>(null),
@@ -76,10 +87,36 @@ function App() {
   const [prefs, setPrefs] = useState<Preferences>(() =>
     JSON.parse(localStorage.getItem("preferences") || "{}"),
   );
+  const tr = textFor(prefs["语言"] || "中文");
+  const skin = skinFor(prefs["界面风格"]);
+  const endfield = skin !== "classic";
   const applyDesk = useCallback((next: Desk) => {
     setLoaded(true);
     setDesk((previous) => reconcileDesk(previous, next));
   }, []);
+  const outbox = useMessageOutbox(serverDesk, applyDesk);
+  const desk = useMemo(() => {
+    const provisional = new Map<string, Session>();
+    for (const m of outbox.messages) {
+      if (!m.newSession || provisional.has(m.session) || serverDesk.sessions.some(s => s.id === m.session)) continue;
+      provisional.set(m.session, {
+        id: m.session, workspace: m.workspace, title: (m.text.trim() || m.files[0]?.name || "新会话").slice(0, 40),
+        agent: m.agent, model: m.model, effort: m.effort, fastMode: m.fastMode, mode: m.mode, permission: m.permission,
+        updatedAt: m.createdAt, messages: [],
+      });
+    }
+    const sessions = provisional.size ? [...provisional.values(), ...serverDesk.sessions] : serverDesk.sessions;
+    // Only filter the workbench view. Delivery and reconciliation still see every session.
+    const hidden = new Set(serverDesk.archivedWorkspaces);
+    if (!hidden.size) return provisional.size ? { ...serverDesk, sessions } : serverDesk;
+    return {
+      ...serverDesk,
+      workspaces: serverDesk.workspaces.filter(path => !hidden.has(path)),
+      folders: serverDesk.folders.filter(path => !hidden.has(path)),
+      sessions: sessions.filter(s => isPersonal(s) || !hidden.has(s.workspace)),
+      jobs: serverDesk.jobs.filter(job => !hidden.has(job.workspace)),
+    };
+  }, [serverDesk, outbox.messages]);
   const update = useCallback(
     async (op?: Record<string, unknown>) => {
       const next = await deskRequest(op);
@@ -124,7 +161,9 @@ function App() {
     window.addEventListener("hashchange", fn);
     return () => window.removeEventListener("hashchange", fn);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.skin = skin;
+    document.documentElement.dataset.font = fontFor(prefs["界面字体"], skin);
     document.documentElement.lang =
       languageTags[Math.max(0, languages.indexOf(prefs["语言"] || "中文"))];
     const scheme = matchMedia("(prefers-color-scheme: dark)");
@@ -138,7 +177,7 @@ function App() {
     syncTheme();
     scheme.addEventListener("change", syncTheme);
     return () => scheme.removeEventListener("change", syncTheme);
-  }, [prefs]);
+  }, [prefs["语言"], prefs["外观"], prefs["界面字体"], skin]);
   const hide = useCallback(() => setPopup(null), []);
   function menu(
     anchor: HTMLElement,
@@ -158,7 +197,7 @@ function App() {
   }
   function openSession(s: Session) {
     navigate("会话");
-    if (s.id !== PERSONAL_SESSION_ID) {
+    if (!isPersonal(s)) {
       setWorkspace(s.workspace);
       sessionStorage.setItem("workspace", s.workspace);
     }
@@ -190,14 +229,37 @@ function App() {
             : recent,
         undefined,
       );
-  const personal = session === PERSONAL_SESSION_ID;
-  const hasMessages = !!current && messageCountOf(current) > 0;
+  const personal = !!current && isPersonal(current);
+  const personalOpen = personal && page === "会话";
+  const [listVersion, resetList] = useState(0);
+  const lastAssistant = useRef(sessionStorage.getItem("last-assistant"));
   useEffect(() => {
-    if (loaded && session && !current) {
+    if (personal) {
+      lastAssistant.current = session;
+      sessionStorage.setItem("last-assistant", session);
+    }
+  }, [personal, session]);
+  function enterPersonal() {
+    void update({ action: "open-personal" }).then(d => {
+      const previous = d.sessions.find(s => s.id === lastAssistant.current && isPersonal(s) && !s.archived);
+      const target = previous || d.sessions.find(s => s.id === PERSONAL_SESSION_ID);
+      if (target) openSession(target);
+    }).catch(e => setError(e.message));
+  }
+  const outgoing = outbox.messages.filter(item => item.session === session && !hasReceipt(current, item.id));
+  // Older IndexedDB records predate the saved queue placement.
+  const inQueue = (item: OutgoingMessage) => item.queued ?? hasPendingTurn(current);
+  const hasMessages = !!current && (messageCountOf(current) > 0 || outgoing.length > 0);
+  useEffect(() => {
+    if (desk.archivedWorkspaces?.includes(workspace)) {
+      setWorkspace("");
+      sessionStorage.removeItem("workspace");
+    }
+    if (loaded && outbox.ready && session && !current) {
       setSession("");
       history.replaceState(null, "", location.pathname);
     }
-  }, [loaded, session, current]);
+  }, [loaded, outbox.ready, session, current, workspace, desk.archivedWorkspaces]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const loadEarlier = async (beforePrepend: () => void) => {
     if (!current || historyLoading || !current.messages.length) return;
@@ -255,6 +317,14 @@ function App() {
   };
   const mobile = viewport < 768;
   const collapsed = !mobile && compact;
+  const compactList = inspect || viewport - (mobile || compact ? 0 : width) < 855;
+  const createAssistant = () => setDialog("create-personal");
+  const closeDialog = () => setDialog("");
+  const personalList = personalOpen && (
+    <PersonalList key={listVersion} sessions={desk.sessions} active={session}
+      create={createAssistant} select={s => { closeDialog(); if (s.id !== session) openSession(s); }}
+      close={compactList ? closeDialog : undefined} />
+  );
   function toggle() {
     if (mobile) setDrawer((v) => !v);
     else {
@@ -276,7 +346,8 @@ function App() {
           setDialog("shortcuts");
           break;
         case "新会话":
-          newChat();
+          if (personalOpen) createAssistant();
+          else newChat();
           break;
         case "展开／收起左侧栏":
           toggle();
@@ -291,6 +362,11 @@ function App() {
           setInspect((v) => !v);
           break;
         case "搜索会话":
+          if (personalOpen) {
+            if (compactList) setDialog("personal-list");
+            requestAnimationFrame(() => document.dispatchEvent(new Event("personal-search")));
+            break;
+          }
           if (mobile) setDrawer(true);
           document.dispatchEvent(new Event("thindesk-search"));
           break;
@@ -301,12 +377,19 @@ function App() {
   });
   const toggleLabel = mobile || collapsed ? "打开侧边栏" : "收起侧边栏";
   const headerStats = hasMessages && current ? (
-    <ThreadUsage session={current} openInsights={() => navigate("上下文洞察")} />
+    personal
+      ? <ContextUsageButton usage={current.tokenUsage} onClick={() => setDialog("personal-usage")} />
+      : <ThreadUsage session={current} openInsights={() => navigate("上下文洞察")} />
   ) : null;
   const headerActions = (
     <>
-      {!hasMessages && <CodexQuota />}
-      {hasMessages && (
+      {personalOpen && compactList && (
+        <MotionButton size="icon" variant="ghost" aria-label={tr("切换助手会话")} onClick={() => setDialog("personal-list")}>
+          <MessagesSquare size={17} />
+        </MotionButton>
+      )}
+      {!hasMessages && !personal && <AccountQuota />}
+      {(hasMessages || personal) && (
         <MotionButton
           size="icon"
           variant="ghost"
@@ -314,7 +397,20 @@ function App() {
           aria-label="会话操作"
           onClick={(e) =>
             menu(e.currentTarget, [
-              { label: "新会话", action: newChat },
+              ...(personal ? [
+                { label: "新建助手会话", action: createAssistant },
+                { label: "编辑助手会话", action: () => setDialog("edit-personal") },
+                { label: "会话统计", action: () => setDialog("personal-usage") },
+              ] : [{ label: "新会话", action: () => newChat() }]),
+              ...(current?.personal?.fromProject ? [{
+                label: "移回项目",
+                action: () => void update({ action: "move-personal", session: current.id, personal: false })
+                  .then(d => {
+                    const moved = d.sessions.find(s => s.id === current.id);
+                    if (moved && !d.archivedWorkspaces?.includes(moved.workspace)) openSession(moved);
+                    else enterPersonal();
+                  }).catch(e => setError(String(e))),
+              }] : []),
               { label: "设置", action: () => setDialog("settings") },
             ])
           }
@@ -335,24 +431,48 @@ function App() {
       )}
     </>
   );
+  function discardOutgoing(id: string) {
+    // Dropping the last unacknowledged item also removes its provisional session.
+    // Carry the *next* unsent draft (including its Files) back to the new-chat composer.
+    if (current && !serverDesk.sessions.some(s => s.id === current.id) && outgoing.length === 1 && outgoing[0].id === id) {
+      discardedDraftScope.current = current.id;
+      setWorkspace(current.workspace);
+      sessionStorage.setItem("workspace", current.workspace);
+      setSession("");
+      history.replaceState(null, "", location.pathname);
+    }
+    outbox.remove(id);
+  }
+  const outgoingRows = outgoing.filter(item => !inQueue(item)).map(item =>
+    <OutgoingMessageRow key={item.id} item={item} personal={personal} retry={outbox.send} discard={discardOutgoing} />
+  );
   const loadingThread = (
     <>
       <ChatAppHeader
-        title={current?.title}
+        title={personal && current ? <PersonalHeading session={current} /> : current?.title}
         stats={headerStats}
         toggleLabel={toggleLabel}
         actions={headerActions}
       />
-      <div className="min-h-0 flex-1" role="status" aria-label="正在加载会话">
-        <span className="sr-only">正在加载会话…</span>
-      </div>
+      {outgoingRows.length ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-5" aria-label="对话记录">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">{outgoingRows}</div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1" role="status" aria-label="正在加载会话">
+          <span className="sr-only">正在加载会话…</span>
+        </div>
+      )}
     </>
   );
   return (
     <AssistantProvider
       session={current}
+      outgoingQueue={outgoing.filter(inQueue)}
+      retryOutgoing={outbox.send}
+      discardOutgoing={discardOutgoing}
       scope={session}
-      selectionReady={loaded && (!session || !!current)}
+      selectionReady={loaded && outbox.ready && (!session || !!current)}
       lastSelection={
         desk.lastSelection ||
         (previousRun && {
@@ -385,32 +505,24 @@ function App() {
         model,
         immediate,
         effort,
+        fastMode,
       ) => {
-        try {
-          if (current && location.hash.slice(1) === current.id) {
-            messageScroller.current?.followLatest();
-          }
-          const d = await update({
-            action: "message",
-            agent,
-            model,
-            immediate,
-            effort,
-            mode,
-            permission,
-            workspace: activeFolder,
-            session: current?.id,
-            text,
-            attachments: await encodeAttachments(attachments),
-          });
-          if (!current && !location.hash && d.sessions[0]) openSession(d.sessions[0]);
-        } catch (e) {
-          setError(String(e));
-          throw e;
+        const id = current?.id || clientId();
+        const sending = outbox.send({
+          session: id, newSession: !serverDesk.sessions.some(s => s.id === id),
+          workspace: activeFolder, id: clientId(), createdAt: Date.now(),
+          text, files: attachments, mode, permission, agent, model, immediate, effort, fastMode,
+        });
+        if (current) messageScroller.current?.followLatest();
+        else {
+          setSession(id);
+          history.pushState(null, "", "#" + id);
         }
+        return sending;
       }}
     >
-      <TextContext.Provider value={textFor(prefs["语言"] || "中文")}>
+      <SkinContext value={skin}>
+      <TextContext.Provider value={tr}>
         <ChatApp
           className="frame"
           sidebarWidth={width === 272 ? "17rem" : width + "px"}
@@ -435,6 +547,7 @@ function App() {
         >
           <Sidebar
             active={session}
+            highlightNew={endfield && !session && page === "会话"}
             act={update}
             desk={desk}
             collapsed={collapsed}
@@ -445,16 +558,7 @@ function App() {
             }}
             select={openSession}
             menu={menu}
-            personal={() => {
-              void update({ action: "open-personal" })
-                .then((d) => {
-                  const assistant = d.sessions.find(
-                    (s) => s.id === PERSONAL_SESSION_ID,
-                  );
-                  if (assistant) openSession(assistant);
-                })
-                .catch((e) => setError(e.message));
-            }}
+            personal={enterPersonal}
             settings={() => {
               setDrawer(false);
               setDialog("settings");
@@ -483,7 +587,8 @@ function App() {
               }}
             />
           )}
-          <AnimatedSidebarInset className="min-h-0 bg-background">
+          <AnimatedSidebarInset className={"min-h-0 bg-background" + (personalOpen ? " personalLayout" : "")}>
+            {!compactList && personalList}
             {page !== "会话" && (mobile || collapsed) && (
               <button
                 className="drawerToggle iconButton"
@@ -499,16 +604,17 @@ function App() {
               >
                 {!hasMessages && (
                   <ChatAppHeader
-                    title="ThinDesk"
+                    title={personal && current ? <PersonalHeading session={current} /> : endfield && activeFolder ? workspaceName(desk, activeFolder) : "ThinDesk"}
                     toggleLabel={toggleLabel}
                     actions={headerActions}
                   />
                 )}
-                {current && hasMessages && !current.messages.length && loadingThread}
-                {current && current.messages.length > 0 && (
+                {current && hasMessages && !current.messages.length && !outgoing.length && loadingThread}
+                {current && (current.messages.length > 0 || outgoing.length > 0) && (
                   <Suspense fallback={loadingThread}>
                     <Thread
                       key={current.id}
+                      projectLabel={endfield && !personal ? workspaceName(desk, current.workspace) : undefined}
                       scrollerControls={messageScroller}
                       headerStats={headerStats}
                       headerActions={headerActions}
@@ -532,6 +638,7 @@ function App() {
                       collapseTiming={prefs["工作步骤收起时机"] || "回答结束后"}
                       replyDisplay={prefs["收起后显示的回复"] || "全部回复"}
                       session={current}
+                      outgoing={outgoingRows}
                       recover={async (message, action) => {
                         await update({ action, message, session: current.id });
                       }}
@@ -551,11 +658,12 @@ function App() {
                 <div
                   className={
                     hasMessages
-                      ? "shrink-0 border-t border-border bg-background p-3"
+                      ? "shrink-0 bg-background p-3 md:pb-6"
                       : "seat"
                   }
                 >
                   <Composer
+                    discardedDraftScope={discardedDraftScope}
                     modelPreference={prefs[modelPreference]}
                     reasoningTokens={
                       current?.agent === "codex"
@@ -577,8 +685,8 @@ function App() {
                       }
                     }}
                     personal={personal}
+                    personalName={personal ? current?.title : undefined}
                     popupLayout={popup?.layout}
-                    key={current?.id || "new"}
                     hero={!hasMessages}
                     workspace={activeFolder}
                     projectName={workspaceName(desk, activeFolder)}
@@ -600,8 +708,9 @@ function App() {
                   />
                   {!hasMessages && !personal && (
                     <RecentSessions
+                      projectName={(path) => workspaceName(desk, path)}
                       sessions={desk.sessions.filter(
-                        (s) => s.id !== PERSONAL_SESSION_ID,
+                        (s) => !isPersonal(s),
                       )}
                       select={openSession}
                     />
@@ -620,14 +729,24 @@ function App() {
           </AnimatedSidebarInset>
           {page === "会话" && activeFolder && inspect && (
             <Inspector
-              key={activeFolder}
-              desk={desk}
+              key={personal ? session : activeFolder}
+              desk={{ ...desk, sessions: desk.sessions.filter(s => personal ? s.id === session : !isPersonal(s)) }}
               workspace={activeFolder}
               onClose={() => setInspect(false)}
             />
           )}
           {popup && <Menu menu={popup} close={hide} />}
-          {dialog === "shortcuts" ? (
+          {dialog === "personal-list" && personalOpen ? (
+            <Dialog title={tr("助手会话列表")} close={closeDialog} className="personalDrawer">{personalList}</Dialog>
+          ) : dialog === "personal-usage" && current && personalOpen ? (
+            <Dialog title={tr("会话统计")} close={closeDialog} className="formDialog personalUsage">
+              <h2>{tr("会话统计")}</h2>
+              <ThreadUsage session={current} openInsights={() => { closeDialog(); navigate("上下文洞察"); }} />
+            </Dialog>
+          ) : (dialog === "create-personal" || dialog === "edit-personal") && current && personalOpen ? (
+            <PersonalDialog key={current.id} current={current} create={dialog === "create-personal"} act={update}
+              close={closeDialog} select={s => { resetList(v => v + 1); openSession(s); }} />
+          ) : dialog === "shortcuts" ? (
             <Shortcuts close={() => setDialog("")} />
           ) : dialog === "workspace" ? (
             <Picker
@@ -641,6 +760,8 @@ function App() {
           ) : dialog === "settings" ? (
             <Settings
               workspace={activeFolder}
+              desk={serverDesk}
+              setArchived={(path, archived) => update({action: "archive-workspace", path, archived})}
               values={prefs}
               openPanel={(panel) => {
                 setDialog("");
@@ -668,6 +789,7 @@ function App() {
           )}
         </ChatApp>
       </TextContext.Provider>
+      </SkinContext>
     </AssistantProvider>
   );
 }

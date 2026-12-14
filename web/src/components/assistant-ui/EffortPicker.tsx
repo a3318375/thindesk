@@ -57,7 +57,7 @@ export function EffortPicker({ spent }: { spent?: number }) {
           className="h-8 shrink-0 gap-1 rounded-xl px-2 text-[13px] font-normal max-md:px-1"
           disabled={!selectionReady}
           aria-label="配置思考强度"
-          title={selected ? `思考强度 · ${selected}` : label}
+          title={selected ? `思考强度 · ${label}` : label}
         >
           <Brain size={14} />
           <span className="max-[550px]:hidden">{label}</span>

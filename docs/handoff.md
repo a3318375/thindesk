@@ -26,17 +26,21 @@
 | 项目 | 名称＋服务器目录；删除只移除项目登记，保留聊天和磁盘文件 |
 | 文件面板 | 上传附件汇总，不是真实项目文件树／编辑器；消息内服务器文本链接可在右侧抽屉按需阅读，最大 1 MiB，Markdown 支持相对文档导航 |
 | 原生用户提问／审批 | 已接通 Codex requestUserInput、命令／文件／权限授权，以及 Pi select／input／editor／confirm；Pi ask_user 工具支持主动提问；旧演示审批仍只是样本 |
-| 运行恢复 | 独立 worker 执行，Web 重载重新接回同一进程；运行器或机器本身退出时保留记录、暂停队列，需手动继续 |
+| 运行恢复 | Codex 的独立 worker 默认在聊天空闲 10 分钟后释放。每轮快照独立保存，Web 重载重新接回同一进程；运行器或机器本身退出时保留记录、暂停队列，需手动继续 |
 | 思考强度 | 查询各模型实际档位，官方 Reasoning Effort 分段选项；后端校验，配置随队列保存 |
 | Git／恢复 | 有 diff 展示，没有 staging、commit、worktree、检查点或撤销接口 |
 | Skills／MCP | 设置页从当前 CLI 读取技能与 MCP，支持技能启停、MCP 增删和启停。Pi 项目级 MCP 仍通过原生配置管理 |
 | 自动化 | 仅配置 CRUD，没有定时执行器 |
 
-## IM 接手状态
+## 个人助手与 IM
 
-「个人助手」使用固定会话 ID `personal-assistant`。默认工作目录为 `$THINDESK_DATA/personal-assistant`，可通过 `THINDESK_PERSONAL_DIR` 指定。首次打开或收到消息时创建，不登记到项目列表。旧项目对话保留在原处。个人助手沿用全局守则，本次没有创建专属提示词或修改运维手册。
+「个人助手」中每张卡片都是一个真实会话。新建的卡片仅用于网页，助手工作目录由所有新建卡片共用。项目会话需手动移入，移回时保留原线程和工作目录。切换会话不会切换 IM 入站目标。
 
-设置中的 IM 仅配置渠道连接。QQ、微信和 Telegram 入站及网页共用队列、运行器和同一份历史；回复跟随该轮入站路由和原消息上下文，网页轮次不投递。混合来源不能合并到一个 IM 轮次，输入中提示及 /stop 也仅适用于发起该轮的聊天。升级时旧同步规则下未完成的投递标为已取消。历史路由在下一条来信时转向个人助手。服务端保留现有机器人启用状态。
+本地 Codex、Pi 替身及浏览器已验证不同会话的消息、草稿和队列隔离，覆盖改名、固定头像、窄屏切换、重启保留空会话和项目会话移入移回。本次未联调真实 IM。
+
+带 IM 标记的原会话使用固定会话 ID `personal-assistant`。默认工作目录为 `$THINDESK_DATA/personal-assistant`，可通过 `THINDESK_PERSONAL_DIR` 指定。首次打开或收到消息时创建，不登记到项目列表。旧项目对话保留在原处。个人助手沿用全局守则，本次没有创建专属提示词或修改运维手册。
+
+设置中的 IM 仅配置渠道连接。QQ、微信和 Telegram 入站仅与带 IM 标记的网页会话共用队列、运行器和历史。回复跟随该轮入站路由和原消息上下文，网页轮次不投递。混合来源不能合并到一个 IM 轮次，输入中提示及 /stop 也仅适用于发起该轮的聊天。升级时旧同步规则下未完成的投递标为已取消。历史路由在下一条来信时转向个人助手。服务端保留现有机器人启用状态。
 
 真实 QQ 出站已验证，QQ 入站及自动回答仍待验证。检查连接时只读取服务端白名单字段。
 
@@ -66,6 +70,7 @@
 npm run build
 npm test
 node --test --test-name-pattern='活动动画|JSONL' tests/e2e/workbench.test.mjs
+node --test tests/e2e/delivery.test.mjs  # 发件箱顺序、撤销重放、归档收尾、进度图
 node --test tests/e2e/insights.test.mjs
 node --test tests/e2e/im.test.mjs tests/e2e/im-adapters.test.mjs tests/e2e/im-integration.test.mjs
 ```
@@ -78,6 +83,8 @@ node --test tests/e2e/im.test.mjs tests/e2e/im-adapters.test.mjs tests/e2e/im-in
 
 1. 先读系统运维知识手册；确认 `systemctl show thindesk.service -p MainPID` 和 `/proc/self/cgroup`。
 2. 构建通过，按改动完成测试；备份需要改写的数据，用 SQLite backup API 获取一致副本，避免只复制正在写入的主文件而遗漏 WAL。首次升级分表存储前必须备份；旧版代码不能直接读取 storageVersion=2 的元数据，回滚需要恢复升级前数据库。
+本次网页提交回执为增量建表，不改写历史正文。旧版已经取消且无任何记录的提交无法追溯；新版本处理过的提交和取消受回执保护。
+
 3. 静态文件从 `dist/` 提供；后端 TS 变更需要重载 Node 服务。
 4. 如果自己属于 thindesk.service，不直接重启。使用服务外的 systemd transient worker，等待所有 session 无 running、无未暂停队列，并再次确认空闲后重载；重载后检查 HTTP 和服务日志。
 5. 不把任何渠道凭据写进项目文档或输出。尤其不要直接打印 cc-connect 管理状态原文，它可能含 token。

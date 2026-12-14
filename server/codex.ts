@@ -1,7 +1,8 @@
 import { recordSubagent } from "./codex-subagents.ts";
 import { codexInteraction } from "./interactions.ts";
 import { fileChangeStats } from "../shared/activities.ts";
-import { spawn } from "node:child_process";
+import { CodexProcess } from "./codex-process.ts";
+import { archiveGeneratedImage } from "./reply-images.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -9,8 +10,7 @@ import { agents } from "./agents.ts";
 import type { ActivityEntry } from "../shared/workspace.ts";
 import { steerProgress, type AgentTurnOptions, type AgentControl, type SteerCallback, type SteerInput } from "./agent-turn.ts";
 
-// One stdio connection owns a single turn. Codex persists the thread between turns.
-export function runCodex(o: AgentTurnOptions) {
+export function runCodex(o: AgentTurnOptions, runDirectory: string, previous?: CodexProcess, park?: (process: CodexProcess) => void) {
   const binary =
     process.env.THINDESK_CODEX ||
     agents.find((a) => a.name === "Codex CLI")?.executable;
@@ -37,21 +37,26 @@ export function runCodex(o: AgentTurnOptions) {
       : o.permission === "工作区内修改"
         ? "workspace-write"
         : "read-only";
-  const child = spawn(binary, [...providerArgs, "-c", "features.default_mode_request_user_input=true", "-c", "features.multi_agent_v2=true", "app-server", "--listen", "stdio://"], {
-    cwd: o.cwd,
-    stdio: ["pipe", "pipe", "ignore"],
-  });
+  const key = JSON.stringify([binary, providerArgs, o.cwd, o.permission]);
+  const reuse = previous && !previous.lifetime.signal.aborted && previous.thread === o.thread && previous.key === key &&
+    (!model || model === previous.model) && (!o.effort || o.effort === previous.effort);
+  if (!reuse) previous?.close();
+  const connection = reuse ? previous : new CodexProcess(binary, [...providerArgs, "-c", "features.default_mode_request_user_input=true", "-c", "features.multi_agent_v2=true", "app-server", "--listen", "stdio://"], o.cwd, key);
+  const child = connection.child;
+  const initId = ++connection.sequence, threadId = ++connection.sequence, startId = ++connection.sequence;
   let thread = o.thread,
     turn = "",
     closed = false,
     cancelled = false;
+  let interruptId: number | undefined;
   let compacting = false;
   let timer: NodeJS.Timeout | undefined,
     temp = "";
   const items = new Map<string, { text: string; phase?: string; complete?: boolean }>();
   const interruptedMessages = new Set<string>();
   const activity = new Map<string, ActivityEntry>();
-  let steerSequence = 1000;
+  const imageWrites: Promise<void>[] = [];
+  let canResumeMissingThread = !!reuse;
   const steering = new Map<number, (accepted: boolean, note?: string) => void>();
   const replyText = (completeOnly = false) => [...items.values()]
     .filter(item => item.phase !== "commentary" && (!completeOnly || item.complete))
@@ -78,24 +83,28 @@ export function runCodex(o: AgentTurnOptions) {
   function reportModel(actual: string, effort?: string, provider?: string) {
     const fromGo = provider ? provider === "opencode-go" : go;
     // Go models have no Codex effort catalog. A native fallback effort is not a user selection.
+    connection.model = actual;
+    connection.effort = effort;
     o.onModel(fromGo ? "opencode-go/" + actual : actual, fromGo ? undefined : effort);
   }
-  function finish(notice?: string) {
+  function finish(notice?: string, completed = false) {
     if (closed) return;
     if (compacting) o.onCompaction?.("error", notice || "CLI 已结束本轮，上下文整理未完成");
     for (const done of steering.values()) done(false, "本轮已结束，保留在下一轮队列");
     steering.clear();
     closed = true;
     clearTimeout(timer);
-    child.stdin.end();
-    child.kill("SIGTERM");
-    const force = setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null)
-        child.kill("SIGKILL");
-    }, 3000);
-    force.unref();
+    connection.onLine = undefined;
+    connection.onFailure = undefined;
+    if (completed && !notice && !cancelled && park && thread && !connection.lifetime.signal.aborted) {
+      connection.thread = thread;
+      connection.lastTurn = turn;
+      park(connection);
+    } else connection.close();
     if (temp) rmSync(temp, { recursive: true, force: true });
-    o.onEnd(cancelled ? "已停止生成。" : notice);
+    const end = () => o.onEnd(cancelled ? "已停止生成。" : notice);
+    if (imageWrites.length) void Promise.all(imageWrites).then(end);
+    else end();
   }
   function startTurn() {
     const input: object[] = [];
@@ -121,9 +130,10 @@ export function runCodex(o: AgentTurnOptions) {
         input.push({ type: "localImage", path });
       else text("本轮附件 " + file.name + " 的本地路径：" + path);
     });
-    request(3, "turn/start", {
+    request(startId, "turn/start", {
       threadId: thread,
       input,
+      ...(o.fastMode !== undefined ? { serviceTierForTurn: o.fastMode ? "priority" : "default" } : {}),
       ...(model ? { model } : {}),
       ...(o.effort ? { effort: o.effort } : {}),
     });
@@ -132,29 +142,26 @@ export function runCodex(o: AgentTurnOptions) {
     if (closed || cancelled) return;
     cancelled = true;
     if (!turn) return finish();
-    request(4, "turn/interrupt", { threadId: thread, turnId: turn });
+    interruptId = ++connection.sequence;
+    request(interruptId, "turn/interrupt", { threadId: thread, turnId: turn });
     clearTimeout(timer);
     timer = setTimeout(() => finish(), 3000);
   }
-  child.on("error", (e) => finish(e.message));
-  child.stdin.on("error", () => finish("Codex 连接已关闭。"));
-  child.on("close", () => finish("Codex 进程提前退出。"));
-  // JSONL is delimited by LF only; readline also splits valid U+2028/U+2029 text.
-  child.stdout.setEncoding("utf8");
-  let buffer = "";
-  child.stdout.on("data", (chunk) => {
-    buffer += chunk;
-    let end: number;
-    while ((end = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, end);
-      buffer = buffer.slice(end + 1);
-      if (!closed && line.trim()) handleLine(line);
-    }
-  });
+  function openThread() {
+    request(threadId, thread ? "thread/resume" : "thread/start", {
+      ...(thread ? { threadId: thread } : {}),
+      model, modelProvider: go ? "opencode-go" : undefined,
+      ...(o.effort ? { config: { model_reasoning_effort: o.effort } } : {}),
+      cwd: o.cwd, sandbox,
+      approvalPolicy: o.permission === "完全权限" ? "never" : "on-request",
+    });
+  }
   function handleLine(line: string) {
     try {
       const e = JSON.parse(line),
         p = e.params || {};
+      const eventTurn = p.turnId || p.turn?.id;
+      if (eventTurn && (eventTurn === connection.lastTurn || (turn && eventTurn !== turn && p.threadId === thread))) return;
       if (!e.method && steering.has(e.id)) {
         const done = steering.get(e.id)!; steering.delete(e.id);
         done(!e.error, e.error ? "CLI 当前无法接收，保留在下一轮队列" : undefined);
@@ -173,23 +180,21 @@ export function runCodex(o: AgentTurnOptions) {
           id: e.id,
           error: { code: -32601, message: "当前网页未启用此交互请求" },
         });
-      } else if (e.error) finish(e.error.message || "Codex 请求失败");
-      else if (e.id === 1) {
+      } else if (e.error && e.id === startId && canResumeMissingThread && /thread.*(not found|not loaded)/i.test(e.error.message || "")) {
+        // This request was rejected before a turn started. Reopen the saved native thread once.
+        canResumeMissingThread = false;
+        openThread();
+      } else if (e.error) {
+        if ([initId, threadId, startId, interruptId].includes(e.id)) finish(e.error.message || "Codex 请求失败");
+      } else if (e.id === initId) {
         send({ method: "initialized", params: {} });
-        request(2, thread ? "thread/resume" : "thread/start", {
-          ...(thread ? { threadId: thread } : {}),
-          model, modelProvider: go ? "opencode-go" : undefined,
-          ...(o.effort ? { config: { model_reasoning_effort: o.effort } } : {}),
-          cwd: o.cwd,
-          sandbox,
-          approvalPolicy: o.permission === "完全权限" ? "never" : "on-request",
-        });
-      } else if (e.id === 2) {
+        openThread();
+      } else if (e.id === threadId) {
         thread = e.result.thread.id;
         o.onThread(thread!);
         if (e.result.model || model) reportModel(e.result.model || model, e.result.reasoningEffort ?? o.effort, e.result.modelProvider);
         startTurn();
-      } else if (e.id === 3) {
+      } else if (e.id === startId) {
         turn = e.result.turn.id;
         clearTimeout(timer);
       } else if (e.method === "serverRequest/resolved") {
@@ -203,6 +208,23 @@ export function runCodex(o: AgentTurnOptions) {
           o.onActivity([...activity.values()]);
         }
       } else if (thread && p.threadId === thread) {
+        if ((e.method === "item/started" || e.method === "item/completed") && p.item?.type === "imageGeneration") {
+          const item = p.item;
+          const setImage = (status: ActivityEntry["status"], label: string, imageFile?: string) => {
+            activity.set(item.id, { id: item.id, kind: "image", status, label, imageFile });
+            o.onActivity([...activity.values()]);
+          };
+          if (e.method === "item/started") setImage("running", "正在生成图片");
+          else if (item.failure || ["failed", "error", "cancelled", "incomplete"].includes(item.status)) {
+            setImage("error", item.failure?.type === "usageLimitExceeded" ? "图片生成额度已用完" : "图片生成失败");
+          } else {
+            if (!activity.has(item.id)) setImage("running", "正在准备图片");
+            imageWrites.push(archiveGeneratedImage(runDirectory, thread, item)
+              .catch(() => undefined)
+              .then(file => setImage("complete", file ? "图片已生成" : "图片已生成，预览不可用", file)));
+          }
+          return;
+        }
         if ((e.method === "item/started" || e.method === "item/completed") &&
             (!turn || !p.turnId || p.turnId === turn) && p.item && recordSubagent(activity, p.item)) {
           o.onActivity([...activity.values()]);
@@ -366,6 +388,7 @@ export function runCodex(o: AgentTurnOptions) {
               : p.turn.status === "interrupted"
                 ? "已停止生成。"
                 : undefined,
+            p.turn.status === "completed",
           );
           return;
         } else return;
@@ -376,13 +399,19 @@ export function runCodex(o: AgentTurnOptions) {
     }
   }
   timer = setTimeout(() => finish("Codex 启动超时。"), 90000);
-  request(1, "initialize", {
-    clientInfo: { name: "thindesk", title: "ThinDesk", version: "1" },
+  connection.onLine = handleLine;
+  connection.onFailure = finish;
+  if (reuse) {
+    o.onThread(thread!);
+    if (connection.model) reportModel(connection.model, connection.effort);
+    startTurn();
+  } else request(initId, "initialize", {
+    clientInfo: { name: "codex", title: "ThinDesk", version: "1" },
   });
   const control: AgentControl = Object.assign(cancel, {
     steer(input: SteerInput, done: SteerCallback) {
       if (closed || cancelled || !turn) return done(false, "当前没有可接收补充的活动轮次");
-      const id = ++steerSequence;
+      const id = ++connection.sequence;
       const parts: object[] = [{ type: "text", text: input.text, text_elements: [] }];
       if (input.files.length) temp ||= mkdtempSync(join(tmpdir(), "thindesk-input-"));
       for (const [index, file] of input.files.entries()) {

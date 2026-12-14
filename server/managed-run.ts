@@ -1,3 +1,4 @@
+import { offerNextRun } from "./codex-idle.ts";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, linkSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -39,7 +40,7 @@ export function submitResponse(data: string, runId: string, id: string, response
 
 export function managedRun(
   data: string, runId: string, agent: AgentId, options: Omit<AgentTurnOptions, "onRequest" | "onResolved">,
-  attach = false,
+  attach = false, previousRunId?: string,
 ) {
   const directory = runDirectory(data, runId);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -52,16 +53,19 @@ export function managedRun(
       ...rest, history: options.thread ? [] : history.map(({ role, text }) => ({ role, text })),
       files: files.map(f => ({ name: f.name, base64: f.bytes.toString("base64") })),
     } }), { mode: 0o600 });
-    const worker = fileURLToPath(new URL("./turn-worker.ts", import.meta.url));
-    const systemd = process.env.THINDESK_RUN_LAUNCHER === "systemd";
-    const child = systemd
-      ? spawn("systemd-run", ["--user", "--quiet", "--collect", "--property=Type=exec", "--unit=thindesk-turn-" + runId, "--working-directory=" + process.cwd(), process.execPath, worker, directory], {
-          env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid!()}/bus` }, stdio: "ignore",
-        })
-      : spawn(process.execPath, [worker, directory], { detached: true, stdio: "ignore" });
-    child.on("error", () => { launchError = "无法启动独立运行器"; });
-    child.on("exit", code => { if (systemd && code) launchError = "独立运行器服务启动失败"; });
-    child.unref();
+    const startCold = () => {
+      const worker = fileURLToPath(new URL("./turn-worker.ts", import.meta.url));
+      const systemd = process.env.THINDESK_RUN_LAUNCHER === "systemd";
+      const child = systemd
+        ? spawn("systemd-run", ["--user", "--quiet", "--collect", "--property=Type=exec", "--unit=thindesk-turn-" + runId, "--working-directory=" + process.cwd(), process.execPath, worker, directory], {
+            env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid!()}/bus` }, stdio: "ignore",
+          })
+        : spawn(process.execPath, [worker, directory], { detached: true, stdio: "ignore" });
+      child.on("error", () => { launchError = "无法启动独立运行器"; });
+      child.on("exit", code => { if (systemd && code) launchError = "独立运行器服务启动失败"; });
+      child.unref();
+    };
+    if (!previousRunId || !offerNextRun(runDirectory(data, previousRunId), directory, options.sessionId, startCold)) startCold();
   }
   let revision = -1, ended = false, launchError = "";
   const started = Date.now();
@@ -77,6 +81,7 @@ export function managedRun(
     if (snapshot.thread) options.onThread(snapshot.thread);
     if (snapshot.model) options.onModel(snapshot.model, snapshot.effort);
     options.onText(snapshot.text); options.onActivity(snapshot.activity);
+    if (typeof snapshot.outputTokens === "number") options.onOutputTokens?.(snapshot.outputTokens);
     if (snapshot.usage) options.onUsage(snapshot.usage);
     if (snapshot.compaction) options.onCompaction?.(snapshot.compaction.status, snapshot.compaction.detail);
     onSteers?.(snapshot.steers || {});

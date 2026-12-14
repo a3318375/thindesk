@@ -4,11 +4,13 @@ import {
   type ActivityEntry, type Message, type TokenUsage,
 } from "../shared/workspace.ts";
 export type AgentTurnOptions = {
+  sessionId: string;
   cwd: string;
   thread?: string;
   permission: string;
   model?: string;
   effort?: string;
+  fastMode?: boolean;
   sessionDirectory: string;
   prompt: string;
   history: Message[];
@@ -17,6 +19,7 @@ export type AgentTurnOptions = {
   onModel: (model: string, effort?: string) => void;
   onText: (text: string) => void;
   onActivity: (entries: ActivityEntry[]) => void;
+  onOutputTokens?: (tokens: number) => void;
   onUsage: (usage: TokenUsage) => void;
   onRequest?: (request: AgentRequest, respond: (answer: AgentResponse) => void) => void;
   onResolved?: (id: string) => void;

@@ -1,8 +1,13 @@
 import { cliResources, changeCliResource } from "./cli-resources.ts";
+import { readGoQuota } from "./opencode-go-quota.ts";
 import { readCodexQuota } from "./codex-quota.ts";
 import { serveProjectImage } from "./project-image.ts";
-import { archiveReplyImage, replyImageLinks, replyImageRoot } from "./reply-images.ts";
+import { archiveReplyImage, progressImageDirectory, replyImageLinks, replyImageRoot } from "./reply-images.ts";
+import { webMessageReceipts, validClientId } from "./web-message-receipts.ts";
+import { maxMessageFiles, maxMessageFileBytes } from "../shared/attachment-limits.ts";
 import { DeskStore } from "./desk-store.ts";
+import { validCodexIdleMinutes } from "../shared/codex-idle.ts";
+import { readCodexIdle, releaseChatProcess, writeCodexIdle } from "./codex-idle.ts";
 import { managedRun, readRun, runDirectory, controlRun, submitResponse } from "./managed-run.ts";
 import type { AgentRequest, AgentResponse } from "../shared/interactions.ts";
 import { handleImRequest } from "./im/api.ts";
@@ -25,10 +30,13 @@ import { randomUUID } from "node:crypto";
 import {
   emptyDesk,
   PERSONAL_SESSION_ID,
+  PORTRAIT_COUNT,
+  isPersonal,
   type ActivityEntry,
   type Session,
   type Desk,
 } from "../shared/workspace.ts";
+import { moveWithin, orderedSessions } from "../shared/sidebar-order.ts";
 
 import { agents } from "./agents.ts";
 
@@ -82,6 +90,7 @@ if (!read.get(id)) {
   }
 }
 const deskStore = new DeskStore(db);
+const receipts = webMessageReceipts(db);
 const getDesk = (): Desk => deskStore.get();
 const personalDirectory = resolve(process.env.THINDESK_PERSONAL_DIR || join(dataDirectory, "personal-assistant"));
 function personalSession(state: Desk): Session {
@@ -124,7 +133,7 @@ const resumable = new Set(recovered.sessions.filter(s => {
 }).map(s => s.id));
 const emptySessions = recovered.sessions.filter(
   (session) =>
-    session.id !== PERSONAL_SESSION_ID && !session.messages.length &&
+    !isPersonal(session) && !session.messages.length &&
     !session.running &&
     !session.queue?.length &&
     !session.codexThread &&
@@ -219,9 +228,11 @@ function steerQueued(sessionId: string, itemId: string, answeringQuestion = fals
     publish(state); return;
   }
   const compatible = (item.origin || "web") === "web" && item.agent === (session.agent || "codex") &&
-    (!item.model || item.model === session.model) && (!item.effort || item.effort === session.effort) && item.permission === session.permission;
+    (!item.model || item.model === session.model) && (!item.effort || item.effort === session.effort) &&
+    !!item.fastMode === !!session.fastMode && item.permission === session.permission;
   if (!compatible || !snapshot?.capabilities?.steer || snapshot.requests?.some((r: AgentRequest) => r.status === "pending")) {
-    item.steeringNote = !compatible ? "模型或权限不同，排到下一轮" : "当前阶段不接收补充，排到下一轮";
+    item.steeringNote = !!item.fastMode !== !!session.fastMode ? "速度档不同，排到下一轮"
+      : !compatible ? "模型或权限不同，排到下一轮" : "当前阶段不接收补充，排到下一轮";
     publish(state); return;
   }
   item.steering = true;
@@ -256,6 +267,7 @@ function answer(
     activity: ActivityEntry[] = existingReply.activity || [],
     thread = s.agent === "pi" ? s.piSession : s.codexThread,
     tokenUsage = s.tokenUsage,
+    reportedOutputTokens = existingReply.reportedOutputTokens,
     timer: NodeJS.Timeout | undefined;
   const usageBaseline = existingReply.runBaseline || undefined;
   const hadNative = existingReply.runBaseline !== null;
@@ -270,6 +282,7 @@ function answer(
     if (!session || !reply) return;
     reply.text = text;
     reply.requests = requests;
+    if (reportedOutputTokens !== undefined) reply.reportedOutputTokens = reportedOutputTokens;
     if (receivedUsage && tokenUsage && (usageBaseline || !hadNative)) {
       const total = tokenUsage.total;
       const baseline = usageBaseline && total.totalTokens >= usageBaseline.totalTokens ? usageBaseline : undefined;
@@ -290,12 +303,12 @@ function answer(
         : cancelled
           ? "cancelled"
           : "complete";
-      if (reply.runStatus !== "complete")
-        reply.activity = reply.activity?.map((entry) =>
-          entry.status === "running"
-            ? { ...entry, status: "error" as const }
-            : entry,
-        );
+      if (reply.activity?.some(entry => entry.status === "running" && (entry.kind === "image" || reply.runStatus !== "complete")))
+        reply.activity = reply.activity.map(entry => {
+          if (entry.status !== "running") return entry;
+          if (entry.kind === "image") return { ...entry, status: "error", label: cancelled ? "图片生成已停止" : "图片生成未完成" };
+          return reply.runStatus === "complete" ? entry : { ...entry, status: "error" };
+        });
     }
     if (s.agent === "pi") session.piSession = thread;
     else session.codexThread = thread;
@@ -315,7 +328,7 @@ function answer(
     for (const item of current?.queue || []) if (item.steering) { item.steering = false; item.steeringNote = "本轮已结束，保留在下一轮队列"; }
     requests = requests.map(request => request.status === "pending" ? { ...request, status: "expired" as const } : request);
     if (notice) text += (text ? "\n\n" : "") + notice;
-    if (!text)
+    if (!text && (existingReply.im || !activity.some(entry => entry.kind === "image")))
       text = (s.agent === "pi" ? "Pi" : "Codex") + " 已结束本轮，未返回正文。";
     flush(
       true,
@@ -329,10 +342,11 @@ function answer(
     reply.runId ||= messageId;
     publish(getDesk());
     const run = managedRun(dataDirectory, reply.runId, s.agent || "codex", {
-      cwd,
+      sessionId, cwd,
       permission,
       model: s.model,
       effort: s.effort,
+      fastMode: s.fastMode,
       sessionDirectory: join(dataDirectory, "pi-sessions"),
       thread,
       prompt: s.messages.at(-2)!.text,
@@ -362,6 +376,10 @@ function answer(
         activity = value;
         timer ??= setTimeout(() => flush(), 100);
       },
+      onOutputTokens(value) {
+        reportedOutputTokens = value;
+        timer ??= setTimeout(() => flush(), 100);
+      },
       onUsage(value) {
         receivedUsage = true;
         tokenUsage = value;
@@ -372,7 +390,8 @@ function answer(
         if (reply) { reply.compaction = { status, detail }; timer ??= setTimeout(() => flush(), 100); }
       },
       onEnd: finish,
-    }, attach);
+    }, attach, attach ? undefined : s.messages.findLast(m => m.runId && m.id !== messageId)?.runId);
+    if (s.archived) releaseChatProcess(dataDirectory, reply.runId);
     run.requests(value => { requests = value; });
     run.steers(results => {
       const state = getDesk();
@@ -389,7 +408,7 @@ function answer(
           const reply = session.messages[position];
           const progress = result.progress ? [{
             id: item.id + "-progress", role: "assistant" as const, text: result.progress,
-            progressBeforeSteer: item.id, createdAt: reply.createdAt ?? createdAt,
+            progressBeforeSteer: item.id, progressRunId: messageId, createdAt: reply.createdAt ?? createdAt,
           }] : [];
           reply.createdAt = createdAt;
           reply.text = text;
@@ -422,7 +441,7 @@ const im = new ImManager(db, {
     });
     const session = enqueueMessage(state, existing.workspace, {
       id: randomUUID(), text: input.text, attachments, agent: existing.agent || "codex",
-      model: existing.model || "", effort: existing.effort, permission: existing.permission || "完全权限",
+      model: existing.model || "", effort: existing.effort, fastMode: existing.fastMode, permission: existing.permission || "完全权限",
       mode: existing.mode || "标准模式", createdAt: Date.now(), origin: bot.channel,
       im: { routeId: route.id, context: input.context },
     }, existing.id);
@@ -471,6 +490,19 @@ const server = createServer(async (req, res) => {
     const selectedSession = url.searchParams.get("session");
     const project = (desk: Desk) =>
       compactView ? workspaceView(desk, selectedSession) : desk;
+    if (path === "/api/generated-image") {
+      if (req.method !== "GET" && req.method !== "HEAD") return send(405, { error: "请求方式不支持" });
+      const session = getDesk().sessions.find(s => s.id === selectedSession);
+      const message = session?.messages.find(m => m.id === url.searchParams.get("message") && m.role === "assistant");
+      const image = message?.activity?.find(a => a.kind === "image" && a.id === url.searchParams.get("item"));
+      if (message && image?.imageFile && /^[a-f0-9]{64}\.(png|jpe?g|gif|webp)$/.test(image.imageFile)) {
+        const directory = join(runDirectory(dataDirectory, message.runId || message.id), "reply-images");
+        try {
+          if (await serveProjectImage(res, directory, image.imageFile, req.method === "HEAD", "生成图片" + extname(image.imageFile))) return;
+        } catch { if (res.headersSent || res.destroyed) return; }
+      }
+      return send(404, { error: "未找到生成的图片" });
+    }
     if (path === "/api/project-image") {
       if (req.method !== "GET" && req.method !== "HEAD") return send(405, { error: "请求方式不支持" });
       const session = getDesk().sessions.find(item => item.id === selectedSession);
@@ -487,7 +519,9 @@ const server = createServer(async (req, res) => {
               if (session.running && message === session.messages.at(-1) && !message.finishedAt) {
                 if (await serveProjectImage(res, imageRoot, filename, head, name, true)) return;
               } else {
-                const run = runDirectory(dataDirectory, message.runId || message.id);
+                const run = message.progressBeforeSteer && message.progressRunId
+                  ? progressImageDirectory(runDirectory(dataDirectory, message.progressRunId), message.progressBeforeSteer)
+                  : runDirectory(dataDirectory, message.runId || message.id);
                 const archived = await archiveReplyImage(run, filename, imageRoot);
                 if (archived && await serveProjectImage(res, run, archived, head, name)) return;
               }
@@ -534,7 +568,7 @@ const server = createServer(async (req, res) => {
     if (path === "/api/insights") {
       if (req.method !== "GET") return send(405, { error: "请求方式不支持" });
       const state = getDesk();
-      const desk = { ...state, sessions: state.sessions.filter(s => s.id !== PERSONAL_SESSION_ID) };
+      const desk = { ...state, sessions: state.sessions.filter(s => !isPersonal(s)) };
       return send(200, await addNativeUsage(insightsView(desk), desk));
     }
     if (path === "/api/search") {
@@ -543,7 +577,7 @@ const server = createServer(async (req, res) => {
       return send(200, {
         ids: term
           ? getDesk()
-              .sessions.filter((session) => session.id !== PERSONAL_SESSION_ID &&
+              .sessions.filter((session) => !isPersonal(session) &&
                 [
                   session.title,
                   session.workspace,
@@ -575,9 +609,19 @@ const server = createServer(async (req, res) => {
           : sessionPage(session, url.searchParams.get("before")),
       );
     }
-    if (path === "/api/codex/quota") {
+    if (path === "/api/codex/idle") {
+      if (req.method === "GET") return send(200, { minutes: readCodexIdle(dataDirectory) });
+      if (req.method !== "PUT") return send(405, { error: "请求方式不支持" });
+      if (req.headers.origin !== "http://" + req.headers.host && req.headers.origin !== "https://" + req.headers.host)
+        return send(403, { error: "请求来源无效" });
+      const minutes = url.searchParams.get("minutes");
+      if (String(Number(minutes)) !== minutes || !validCodexIdleMinutes(Number(minutes))) return send(400, { error: "空闲时长无效" });
+      writeCodexIdle(dataDirectory, Number(minutes));
+      return send(200, { minutes: Number(minutes) });
+    }
+    if (path === "/api/codex/quota" || path === "/api/opencode-go/quota") {
       if (req.method !== "GET") return send(405, { error: "请求方式不支持" });
-      return send(200, { windows: await readCodexQuota() });
+      return send(200, { windows: path === "/api/codex/quota" ? await readCodexQuota() : await readGoQuota() });
     }
     if (path === "/api/model-capabilities") {
       if (req.method !== "GET") return send(405, { error: "请求方式不支持" });
@@ -687,6 +731,38 @@ const server = createServer(async (req, res) => {
       if (state.sessions.some(s => s.id === PERSONAL_SESSION_ID && s.workspace === personalDirectory) && existsSync(personalDirectory))
         return send(200, project(state));
       personalSession(state);
+    } else if (input.action === "create-personal" || input.action === "edit-personal") {
+      const title = value(input.name, 160);
+      if (!title) return send(400, { error: "请输入会话名称" });
+      const portrait = input.portrait;
+      if (portrait !== undefined && (!Number.isInteger(portrait) || portrait < 0 || portrait >= PORTRAIT_COUNT))
+        return send(400, { error: "请选择有效的头像" });
+      if (input.action === "create-personal") {
+        const agent = input.agent;
+        if (agent !== "codex" && agent !== "pi") return send(400, { error: "请选择运行器" });
+        personalSession(state);
+        const last = state.lastSelection?.agent === agent ? state.lastSelection : undefined;
+        state.sessions.unshift({
+          id: randomUUID(), workspace: personalDirectory, title, agent,
+          personal: { portrait }, messages: [], updatedAt: Date.now(),
+          model: last?.model || "", effort: last?.effort,
+        });
+      } else {
+        const session = state.sessions.find(s => s.id === input.session);
+        if (!session || !isPersonal(session)) return send(404, { error: "找不到助手会话" });
+        session.title = title;
+        session.personal = { ...session.personal, portrait };
+      }
+    } else if (input.action === "move-personal") {
+      const session = state.sessions.find(s => s.id === input.session);
+      if (!session || session.archived) return send(404, { error: "找不到会话" });
+      // This only changes where the conversation is listed. Preserve its cwd and CLI thread.
+      if (input.personal === true && !isPersonal(session)) {
+        personalSession(state);
+        session.personal = { fromProject: true };
+      } else if (input.personal === false && session.personal?.fromProject && session.id !== PERSONAL_SESSION_ID) {
+        delete session.personal;
+      } else return send(400, { error: "会话无法移动到这里" });
     } else if (input.action === "answer-question") {
       const session = state.sessions.find(s => s.id === input.session);
       const message = session?.messages.find(m => m.id === input.message && m.role === "assistant");
@@ -708,7 +784,7 @@ const server = createServer(async (req, res) => {
         const immediate = !!session.running && session.messages.at(-1)?.id === message.id;
         enqueueMessage(state, session.workspace, {
           id, origin: "web", text: lines.join("\n\n"), attachments: [], createdAt: Date.now(),
-          agent: session.agent || "codex", model: session.model || "", effort: session.effort,
+          agent: session.agent || "codex", model: session.model || "", effort: session.effort, fastMode: session.fastMode,
           permission: session.permission || "仅可查看", mode: session.mode || "标准模式",
         }, session.id, undefined, immediate);
         afterSave = () => immediate ? steerQueued(session.id, id, true) : startNext(session.id);
@@ -763,26 +839,77 @@ const server = createServer(async (req, res) => {
       }
       if (!state.folders.includes(folder)) state.folders.push(folder);
       if (!state.workspaces.includes(folder)) state.workspaces.push(folder);
+      if (state.archivedWorkspaces?.includes(folder))
+        state.archivedWorkspaces = state.archivedWorkspaces.filter(path => path !== folder);
+    } else if (input.action === "archive-workspace") {
+      if (!folder || !state.workspaces.includes(folder))
+        return send(404, { error: "项目不存在" });
+      if (typeof input.archived !== "boolean") return send(400, { error: "请选择项目显示状态" });
+      const hidden = new Set(state.archivedWorkspaces);
+      if (input.archived === hidden.has(folder)) return send(200, project(state));
+      if (input.archived) hidden.add(folder);
+      else hidden.delete(folder);
+      state.archivedWorkspaces = [...hidden];
+    } else if (input.action === "reorder-workspace") {
+      const hidden = new Set(state.archivedWorkspaces);
+      const visible = state.workspaces.filter(path => !hidden.has(path));
+      const order = folder && moveWithin(visible, folder, input.move, input.target);
+      if (!order) return send(400, { error: "只能调整已显示的项目" });
+      let index = 0;
+      state.workspaces = state.workspaces.map(path => hidden.has(path) ? path : order[index++]);
+    } else if (input.action === "reorder-session") {
+      if (!folder || !state.workspaces.includes(folder) || state.archivedWorkspaces?.includes(folder))
+        return send(400, { error: "请选择已显示的项目" });
+      if (input.move === "reset") {
+        if (state.workspaceSessionOrder) delete state.workspaceSessionOrder[folder];
+      } else {
+        const members = state.sessions.filter(s =>
+          s.workspace === folder && !isPersonal(s) && !s.archived);
+        const ids = orderedSessions(members, state.workspaceSessionOrder?.[folder]).map(s => s.id);
+        const order = moveWithin(ids, input.session, input.move, input.target);
+        if (!order) return send(400, { error: "只能在同一项目内调整会话顺序" });
+        state.workspaceSessionOrder ??= {};
+        state.workspaceSessionOrder[folder] = order;
+      }
     } else if (input.action === "delete-workspace") {
       if (!folder || !state.workspaces.includes(folder))
         return send(404, { error: "项目不存在" });
       state.workspaces = state.workspaces.filter((path) => path !== folder);
       state.folders = state.folders.filter((path) => path !== folder);
       if (state.workspaceNames) delete state.workspaceNames[folder];
+      if (state.archivedWorkspaces) state.archivedWorkspaces = state.archivedWorkspaces.filter(path => path !== folder);
+      if (state.workspaceSessionOrder) delete state.workspaceSessionOrder[folder];
     } else if (
       input.action === "message" &&
       typeof input.text === "string" &&
       input.text.length <= 64000 &&
       (input.text.trim() || input.attachments?.length) &&
       Array.isArray(input.attachments) &&
-      input.attachments.length <= 32 &&
+      input.attachments.length <= maxMessageFiles &&
       (state.workspaces.includes(input.workspace) ||
         state.sessions.some((session) => session.id === input.session && session.workspace === input.workspace))
     ) {
+      if ((input.clientMessageId !== undefined && !validClientId(input.clientMessageId)) ||
+          (input.newSessionId !== undefined && (!validClientId(input.newSessionId) || input.session || !input.clientMessageId)))
+        return send(400, { error: "消息标识无效" });
+      if (input.clientMessageId) {
+        const target = state.sessions.find(s => s.id === (input.session ?? input.newSessionId));
+        if (!input.session && !input.newSessionId) return send(400, { error: "缺少会话标识" });
+        if (target && target.workspace !== input.workspace) return send(400, { error: "会话不属于当前项目" });
+        if (receipts.has(input.session ?? input.newSessionId, input.clientMessageId, target))
+          return send(200, project(state));
+      }
       if (input.effort) {
         const capability = await modelCapabilities(input.agent === "pi" ? "pi" : "codex", input.model || "");
         if (!capability.levels.includes(input.effort)) return send(400, { error: "所选模型不支持该思考强度，请重新选择" });
       }
+      const fastCatalog = input.fastMode === true && input.agent === "codex"
+        ? (await getModels()).find(group => group.id === "codex") : undefined;
+      // A concurrent POST can commit while model capabilities are loading.
+      if (input.clientMessageId && receipts.has(input.session ?? input.newSessionId, input.clientMessageId))
+        return send(200, project(state));
+      if (input.fastMode === true && !fastCatalog?.models.some(m => m.id === (input.model || fastCatalog.defaultModel) && m.supportsFast))
+        return send(400, { error: "所选模型不支持快速模式，请关闭闪电或更换模型" });
       for (const part of input.attachments) {
         if (
           !value(part?.name, 255) ||
@@ -797,16 +924,17 @@ const server = createServer(async (req, res) => {
           bytes: Buffer.from(part.base64, "base64"),
         });
       }
-      if (files.reduce((n, f) => n + f.bytes.length, 0) > 8 * 1024 * 1024)
+      if (files.reduce((n, f) => n + f.bytes.length, 0) > maxMessageFileBytes)
         return send(413, { error: "附件太大" });
       const pending = {
         origin: "web" as const,
-        id: randomUUID(),
+        id: input.clientMessageId ?? randomUUID(),
         text: input.text,
         attachments: files.map(({ id, name }) => ({ id, name })),
         agent: input.agent === "pi" ? ("pi" as const) : ("codex" as const),
         model: typeof input.model === "string" ? input.model.slice(0, 240) : "",
         effort: typeof input.effort === "string" ? input.effort.slice(0, 40) : undefined,
+        fastMode: input.agent === "codex" && typeof input.fastMode === "boolean" ? input.fastMode : undefined,
         mode: value(input.mode, 24) || "标准模式",
         permission: value(input.permission, 40) || "仅可查看",
         createdAt: Date.now(),
@@ -823,7 +951,8 @@ const server = createServer(async (req, res) => {
           error:
             "这个工作区没有对应的服务器目录，请通过添加工作区输入实际路径。",
         });
-      const session = enqueueMessage(state, input.workspace, pending, input.session, undefined, input.immediate === true);
+      const session = enqueueMessage(state, input.workspace, pending, input.session, undefined, input.immediate === true, input.newSessionId);
+      if (input.clientMessageId) persistRelated = () => receipts.remember(session.id, pending.id);
       afterSave = () => {
         if (input.immediate === true && session.running)
           steerQueued(session.id, pending.id);
@@ -857,6 +986,7 @@ const server = createServer(async (req, res) => {
         agent: session.agent || "codex",
         model: session.model || "",
         effort: session.effort,
+        fastMode: session.fastMode,
         mode: session.mode || "标准模式",
         permission: session.permission || "仅可查看",
         createdAt: Date.now(),
@@ -873,11 +1003,12 @@ const server = createServer(async (req, res) => {
       if (!session) return send(404, { error: "会话不存在" });
       if (session.queue?.find(q => q.id === input.id)?.steering)
         return send(409, { error: "正在向 CLI 交付这条补充，请稍候" });
-      if (input.action === "queue-remove")
-        session.queue = (session.queue ?? []).filter(
-          (item) => item.id !== input.id,
-        );
-      else if (input.action === "queue-edit") {
+      if (input.action === "queue-remove") {
+        // Also cover queue entries accepted before the receipt table existed.
+        if (validClientId(input.id) && session.queue?.some(item => item.id === input.id))
+          persistRelated = () => receipts.remember(session.id, input.id);
+        session.queue = (session.queue ?? []).filter(item => item.id !== input.id);
+      } else if (input.action === "queue-edit") {
         const item = session.queue?.find((item) => item.id === input.id);
         if (
           !item ||
@@ -909,7 +1040,11 @@ const server = createServer(async (req, res) => {
     } else if (input.action === "delete-session") {
       const target = state.sessions.find((item) => item.id === input.session);
       if (!target) return send(404, { error: "会话不存在" });
+      if (isPersonal(target) && (target.running || target.queue?.length))
+        return send(409, { error: "会话仍有任务，请先停止或等待完成" });
       state.sessions = state.sessions.filter((item) => item.id !== target.id);
+      const order = state.workspaceSessionOrder?.[target.workspace];
+      if (order) state.workspaceSessionOrder![target.workspace] = order.filter(id => id !== target.id);
       const attachments = target.messages
         .flatMap((message) => message.attachments || [])
         .concat(target.queue?.flatMap((item) => item.attachments) || []);
@@ -925,7 +1060,10 @@ const server = createServer(async (req, res) => {
         if (typeof file !== "string" && !retained.has(file.id))
           deletedFiles.push(file.id);
       persistRelated = () => im.store.deleteSession(target.id);
-      afterSave = () => active.get(target.id)?.();
+      afterSave = () => {
+        releaseChatProcess(dataDirectory, target.messages.findLast(m => m.runId)?.runId);
+        active.get(target.id)?.();
+      };
     } else if (["rename", "archive", "fork"].includes(input.action)) {
       const session = state.sessions.find((s) => s.id === input.session);
       if (!session) return send(404, { error: "会话不存在" });
@@ -934,7 +1072,10 @@ const server = createServer(async (req, res) => {
         if (!name) return send(400, { error: "请输入会话名称" });
         session.title = name;
       }
-      if (input.action === "archive") session.archived = !session.archived;
+      if (input.action === "archive") {
+        session.archived = !session.archived;
+        if (session.archived) afterSave = () => releaseChatProcess(dataDirectory, session.messages.findLast(m => m.runId)?.runId);
+      }
       if (input.action === "fork") {
         const fork: Session = JSON.parse(JSON.stringify(session));
         if (input.message !== undefined) {

@@ -125,9 +125,9 @@ export interface AISidebarProps {
   defaultExpandedIds?: string[];
   expanded?: ReadonlySet<string>;
   onToggleFolder?: (id: string, expanded: boolean) => void;
-  /** Product-owned resources keep their identity and parent; optionally reorder leaf rows. */
+  /** Product-owned resources keep their identity and parent; optionally reorder siblings. */
   fixedStructure?: boolean;
-  onReorderBefore?: (id: string, target: string) => void;
+  onReorder?: (id: string, target: string, position: "before" | "after") => void;
   renderIcon?: (item: SidebarResource) => ReactNode;
   renderMenu?: (
     item: SidebarResource,
@@ -154,6 +154,11 @@ const ROW_REVEAL = {
   duration: 0.16,
   ease: EASE_OUT,
 } as const;
+
+function reorderPeers(a: FlatResource, b: FlatResource) {
+  return a.parentId === b.parentId && !a.item.hideMenu && !b.item.hideMenu &&
+    !a.item.disabled && !b.item.disabled && canContain(a.item) === canContain(b.item);
+}
 
 function canContain(item: SidebarResource) {
   return item.kind === "folder" || item.kind === "project";
@@ -655,7 +660,7 @@ export function AISidebar({
   defaultActiveId = null,
   onActiveChange,
   defaultExpandedIds = [],
-  expanded: controlledExpansion, onToggleFolder, fixedStructure = false, onReorderBefore,
+  expanded: controlledExpansion, onToggleFolder, fixedStructure = false, onReorder,
   renderIcon,
   renderMenu,
   ariaLabel,
@@ -727,7 +732,8 @@ export function AISidebar({
   const performMove = useCallback(
     async (move: SidebarResourceMove) => {
       if (fixedStructure) {
-        if (move.targetId && move.itemId !== move.targetId) onReorderBefore?.(move.itemId, move.targetId);
+        if (move.targetId && move.itemId !== move.targetId && move.position !== "inside")
+          onReorder?.(move.itemId, move.targetId, move.position);
         return;
       }
       if (movePendingRef.current) {
@@ -761,7 +767,7 @@ export function AISidebar({
         movePendingRef.current = false;
       }
     },
-    [onMove, onMoveError, renderedItems, t, updateItems, fixedStructure, onReorderBefore],
+    [onMove, onMoveError, renderedItems, t, updateItems, fixedStructure, onReorder],
   );
 
   const focusRow = useCallback((id: string) => {
@@ -851,12 +857,13 @@ export function AISidebar({
       if (event.target !== event.currentTarget) return;
       const moveModifier = event.altKey && event.shiftKey;
       if (fixedStructure && moveModifier) {
-        const target = event.key === "ArrowUp" ? previous : event.key === "ArrowDown" ? next : undefined;
-        if (target && onReorderBefore && !canContain(row.item) && !canContain(target.item) && !row.item.hideMenu && !target.item.hideMenu) {
-          event.preventDefault();
-          if (event.key === "ArrowUp") onReorderBefore(row.item.id, target.item.id);
-          else onReorderBefore(target.item.id, row.item.id);
-        }
+        if (!onReorder || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+        event.preventDefault();
+        const peers = flat.filter(peer => reorderPeers(row, peer));
+        const from = peers.indexOf(row);
+        const up = event.key === "ArrowUp";
+        const target = peers[from + (up ? -1 : 1)];
+        if (from >= 0 && target) onReorder(row.item.id, target.item.id, up ? "before" : "after");
         return;
       }
 
@@ -939,7 +946,7 @@ export function AISidebar({
         if (!row.item.hideMenu) setMenuOpenId(row.item.id);
       }
     },
-    [expandedIds, flat, focusRow, performMove, select, toggle, fixedStructure, onReorderBefore],
+    [expandedIds, flat, focusRow, performMove, select, toggle, fixedStructure, onReorder],
   );
 
   return (
@@ -955,7 +962,7 @@ export function AISidebar({
       }}
       onDrop={(event) => {
         event.preventDefault();
-        if (draggingId && dropTarget) {
+        if (!fixedStructure && draggingId && dropTarget) {
           void performMove({
             itemId: draggingId,
             targetId: dropTarget.id,
@@ -981,7 +988,7 @@ export function AISidebar({
             dropTarget={dropTarget}
             menuOpen={menuOpenId === row.item.id}
             fixedStructure={fixedStructure}
-            canDrag={!fixedStructure || (!!onReorderBefore && !canContain(row.item) && !row.item.hideMenu)}
+            canDrag={!fixedStructure || (!!onReorder && !row.item.hideMenu)}
             moves={fixedStructure ? {} : moveCommands(row)}
             renaming={renamingId === row.item.id}
             onFocus={() => setFocusedId(row.item.id)}
@@ -1017,19 +1024,22 @@ export function AISidebar({
               setDropTarget(null);
             }}
             onDragOver={(event, targetRow) => {
-              if (fixedStructure && (canContain(targetRow.item) || targetRow.item.hideMenu || !onReorderBefore)) return;
-              if (fixedStructure && event.dataTransfer.types.includes("application/x-thindesk-session")) {
-                event.preventDefault(); event.stopPropagation();
+              if (!draggingId) return;
+              const source = flat.find(peer => peer.item.id === draggingId);
+              if (!source || draggingId === targetRow.item.id ||
+                  (fixedStructure ? !onReorder || !reorderPeers(source, targetRow)
+                    : containsResource(source.item, targetRow.item.id))) {
+                setDropTarget(null);
                 return;
               }
-              if (!draggingId || draggingId === targetRow.item.id) return;
-              const source = findResource(renderedItems, draggingId);
-              if (source && containsResource(source, targetRow.item.id)) return;
               event.preventDefault();
               event.stopPropagation();
               const rect = event.currentTarget.getBoundingClientRect();
               const ratio = (event.clientY - rect.top) / rect.height;
-              const position = fixedStructure ? "before" :
+              const position = fixedStructure
+                ? (ratio < 0.4 || (ratio <= 0.6 && flat.indexOf(source) > flat.indexOf(targetRow))
+                    ? "before" : "after")
+                :
                 !targetRow.item.disabled &&
                 canContain(targetRow.item) &&
                 ratio >= 0.25 &&
@@ -1043,13 +1053,8 @@ export function AISidebar({
             onDrop={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              if (fixedStructure) {
-                if (!canContain(row.item) && !row.item.hideMenu) {
-                  const from = event.dataTransfer.getData("application/x-thindesk-session");
-                  if (from && from !== row.item.id) onReorderBefore?.(from, row.item.id);
-                }
-                return;
-              }
+              if (fixedStructure && (dropTarget?.id !== row.item.id ||
+                  event.dataTransfer.getData("application/x-thindesk-session") !== draggingId)) return;
               if (draggingId && dropTarget) {
                 void performMove({
                   itemId: draggingId,

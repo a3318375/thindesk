@@ -1,0 +1,197 @@
+/* Endfield UI's neutral surfaces and signal yellow. The navigation and message
+   scroller keep their beUI behavior and use the same tokens as the controls. */
+:root[data-skin="endfield-ii"] {
+  --background: var(--ef-surface);
+  --foreground: var(--ef-ink);
+  --sidebar-background: var(--ef-surface);
+  --muted-foreground: var(--ef-ink-secondary);
+  --faint-foreground: var(--ef-ink-tertiary);
+  --border: var(--ef-line);
+  --muted-background: var(--ef-surface-sunken);
+  --hover-background: var(--ef-surface-muted);
+  font-variant-numeric: tabular-nums;
+
+  & :is([data-slot="sidebar-wrapper"], [data-mobile="true"][role="dialog"], [data-slot="beui-popover"]) {
+    --border: var(--ef-line);
+    --muted-foreground: var(--ef-ink-secondary);
+    --muted-background: var(--ef-surface-sunken);
+    --primary: var(--ef-action);
+    --primary-foreground: var(--ef-on-action);
+  }
+  & .frame { border: none; border-radius: 0; }
+  & [data-slot="sidebar-content"] {
+    border-inline-end: 1px solid var(--line);
+    padding: 0 12px 12px;
+    gap: 24px;
+  }
+  & [data-slot="sidebar-content"] nav { position: relative; }
+  & [data-slot="sidebar-content"] nav::before {
+    content: "THINDESK" / "";
+    display: flex;
+    align-items: center;
+    height: 68px;
+    padding-left: 42px;
+    font-size: 19px;
+    font-weight: 840;
+    letter-spacing: .025em;
+  }
+  & [data-slot="sidebar-content"] nav::after {
+    content: "";
+    position: absolute;
+    inset: 22px auto auto 6px;
+    width: 25px;
+    height: 24px;
+    background: linear-gradient(135deg, currentColor 0 47%, transparent 47% 57%, currentColor 57%);
+    box-shadow: 4px 0 var(--ef-action);
+  }
+  & :is([data-slot="sidebar-menu"] button, [role="treeitem"], [data-section] button) {
+    border-radius: 0;
+  }
+  & [data-slot="sidebar-menu"] button { min-height: 38px; color: var(--fg); }
+  & [data-slot="sidebar-menu"] [aria-current] > span.absolute { background: transparent; }
+  & :is([data-slot="sidebar-menu"] [aria-current], .projectList [aria-selected="true"], .settingsGrid > nav button.active) {
+    color: var(--fg);
+    background: var(--soft);
+    box-shadow: inset 4px 0 var(--fg);
+    font-weight: 650;
+  }
+  & [data-section] { height: 32px; color: var(--ef-ink-secondary); }
+  & [data-section] button[aria-expanded] { font-size: 13px; font-weight: 500; }
+  & [data-section] button[aria-expanded]::before { content: "// " / ""; margin-right: 5px; font-family: var(--font-tech); }
+  & .recentList { margin-top: 22px; }
+  & .recentList [aria-selected="true"] { font-weight: 620; }
+  & [role="treeitem"][data-kind="folder"] { color: var(--fg); font-weight: 580; }
+  & .threadHead { border-bottom: 1px solid var(--line); min-height: 56px; }
+  & .threadHead button { border-radius: 0; }
+  & .conversation:not(.hasThread) .seat {
+    padding: clamp(22px, 6dvh, 74px) 20px;
+    margin: auto;
+  }
+  & .recentSessions { margin-top: clamp(28px, 5dvh, 54px); }
+  & .recentSessions header > div { align-items: center; }
+  & .recentSessions header > div > span { height: 21px; width: 66px; }
+  & .recentSessions header p { font-size: 14px; letter-spacing: .06em; font-weight: 650; line-height: 21px; }
+  & .recentSessions h2 { color: var(--fg); font-weight: 720; font-size: 23px; margin: 4px 0 13px; }
+  & .recentSessions ul { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--line); }
+  & .recentSessions button { padding-inline: 0 8px; font-size: 15px; font-weight: 550; }
+  & .recentSessions time {
+    padding: 3px 9px;
+    font: 600 13px/1.35 var(--font-tech);
+    color: var(--bg);
+    background: var(--fg);
+  }
+  & .recentSessions button:is(:hover,:focus-visible) time { color: var(--ef-on-action); background: var(--ef-action); }
+  & .threadTitle { margin: 14px 0 34px; }
+  & .threadTitle h1 {
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    font-size: clamp(22px, 3.5cqi, 33px);
+    font-weight: 720;
+    letter-spacing: -.035em;
+    line-height: 1.28;
+  }
+  & .threadTitle h1 span:nth-child(2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .threadTitle [data-orientation] { max-width: min(100%, 420px); }
+  & .userMessage .bubble {
+    border-radius: 0;
+    padding: 12px 17px;
+    color: var(--ef-ink-inverse);
+    border-right: 4px solid var(--ef-action);
+  }
+  & .userMessage .bubble > .absolute { background: var(--ef-surface-inverse); border-radius: 0; }
+  & .markdown .aui-md-table :is(th,td) {
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 9px 13px;
+    font-size: .94em;
+  }
+  & .markdown .aui-md-table th { background: var(--ef-surface-sunken); font-weight: 640; }
+  & .messageActivity button[data-status] { font-size: 13px; min-height: 34px; }
+  & .messageActivity button[data-status]::before { content: ""; width: 3px; height: 14px; background: var(--ef-line-strong); }
+  & .messageActivity button[data-status="running"]::before { background: var(--ef-action); }
+
+  /* The toolbar uses inverse ink. Long output and ANSI colours stay on dark. */
+  & .runLog { border: 0; border-radius: 0; color-scheme: inherit; background: var(--bg); color: var(--fg); font-family: inherit; }
+  & .logBar { padding: 6px 9px; background: var(--ef-surface-inverse); color: var(--ef-ink-inverse); border: 0; }
+  & .logBadge, & .logFilters button, & .logSearch {
+    color: inherit;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  & .logSearch { background: color-mix(in srgb, currentColor 9%, transparent); }
+  & .logSearch input, & .logFilters button span { color: inherit; }
+  & .logSearch kbd { border-color: currentColor; border-radius: 0; opacity: .7; }
+  & .logSearch:focus-within { outline: 1px solid currentColor; }
+  & .logFilters button[data-count="0"] { opacity: .68; }
+  & .logFilters button[data-count="0"]::before { display: none; }
+  & .logFilters button:is(:hover, [aria-pressed="true"]) {
+    background: var(--ef-action);
+    color: var(--ef-on-action);
+    opacity: 1;
+  }
+  & .logViewport { padding: 0; }
+  & .logRow {
+    border-radius: 0;
+    border-bottom: 1px solid var(--line);
+    min-height: 34px;
+    align-items: center;
+    color: var(--fg);
+    font: 13px/1.45 var(--font-sans);
+    padding-inline: 12px;
+    grid-template-columns: 94px 48px 44px minmax(0,1fr) 12px;
+  }
+  & .logRow:is(:hover,[aria-expanded=true]) { background: var(--soft); }
+  & .logTime { font: 12px var(--font-tech); }
+  & :is(.logTime,.logLevel,.logSource,.logEmpty) { color: var(--muted); font-size: 12px; }
+  & .logLevel { background: var(--soft); text-align: center; padding: 1px 3px; }
+  & .logRow[data-level=error] .logLevel { background: var(--fg); color: var(--bg); box-shadow: inset 3px 0 #f34b51; }
+  & .logRow[data-level=running] .logLevel { background: var(--ef-action); color: var(--ef-on-action); }
+  & .logRow::before { display: none; }
+  & .logDetail { background: #191919; color: #eee; color-scheme: dark; border: 0; margin: 0 0 4px; padding: 14px; border-radius: 0; }
+  & .logTail { border-radius: 0; }
+  & .deskDialog, & .settingsGrid :is(nav button,.segments,.segments button,.choice,.ui-input,.option input) { border-radius: 0; }
+  & .settingsGrid > h2 { font-size: 19px; font-weight: 700; }
+  & .settingsGrid .segments button.active { background: var(--fg); color: var(--bg); border-color: var(--fg); box-shadow: none; }
+  & .settingsGrid .skinPicker button.active { background: var(--ef-action); color: var(--ef-on-action); }
+  & .settingsGrid .option > div:first-child { font-weight: 560; }
+  & .settingsGrid .option small { font-weight: 400; }
+  & .modelPicker :is(.modelRunners,button,.modelFilter,.modelIcon),
+  & [data-slot="reasoning-effort"] :is([role="group"], [role="menuitemradio"]),
+  & [role="menu"]:has([data-slot="reasoning-effort"]) { border-radius: 0; }
+  & .modelRunners button[aria-current="true"],
+  & [data-slot="reasoning-effort"] [data-state="checked"] {
+    background: var(--fg);
+    color: var(--bg);
+    box-shadow: none;
+  }
+  & .modelPicker .modelOption[aria-current="true"] { box-shadow: inset 3px 0 var(--fg); }
+  @container (max-width: 46rem) {
+    & .threadHead .threadUsage :is(button, summary) {
+      padding-inline: 3px;
+      font-size: 11px;
+      gap: 3px;
+    }
+  }
+  @container (max-width: 374px) {
+    & .threadHead .threadUsage :is(button,summary) { padding-inline: 1px; }
+    & .threadHead .threadUsage :is(button,summary) > svg { display: none; }
+  }
+  @container (max-width: 550px) {
+    & .threadTitle { margin: 2px 0 22px; }
+    & .threadTitle [data-orientation] span:not(:last-child) { width: 34px; }
+    & .conversation:not(.hasThread) .seat { padding: 22px 12px; }
+    & .recentSessions button { font-size: 14px; }
+    & .recentSessions time { font-size: 12px; }
+    & .markdown .aui-md-table :is(th,td) { padding: 7px 8px; font-size: .88em; }
+    & .logRow { grid-template-columns: 44px 36px minmax(0,1fr) 12px; gap: 5px; padding-inline: 5px; }
+    & .logTime { display: none; }
+    & .logBar { gap: 2px; }
+    & .logFilters { flex-basis: 100%; justify-content: space-between; }
+    & .logFilters button { padding-inline: 4px; }
+  }
+}

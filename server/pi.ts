@@ -41,6 +41,7 @@ export function runPi(o: AgentTurnOptions) {
   const activity = new Map<string, ActivityEntry>();
   const steering = new Map<string, (accepted: boolean, note?: string) => void>();
   let messageIndex = 0;
+  let completedOutput = 0;
   let steeredThrough = -1;
   const completed = new Map<number, string>();
   const replyText = () => [...completed.values(), partial].filter(Boolean).join("\n\n");
@@ -118,6 +119,12 @@ export function runPi(o: AgentTurnOptions) {
       if (closed || !line.trim()) continue;
       try {
         const event = JSON.parse(line);
+        // Pi may include a cumulative count for the current model response in
+        // streaming updates. Tool calls start another response in the same run.
+        if (event.type === "message_update") {
+          const output = event.assistantMessageEvent?.partial?.usage?.output;
+          if (Number.isSafeInteger(output) && output > 0) o.onOutputTokens?.(completedOutput + output);
+        }
         if (event.type === "response") {
           if (steering.has(event.id)) {
             const done = steering.get(event.id)!; steering.delete(event.id);
@@ -193,6 +200,11 @@ export function runPi(o: AgentTurnOptions) {
           event.type === "message_end" &&
           event.message?.role === "assistant"
         ) {
+          const output = event.message.usage?.output;
+          if (Number.isSafeInteger(output) && output >= 0) {
+            completedOutput += output;
+            o.onOutputTokens?.(completedOutput);
+          }
           const text = event.message.content
             .filter((part: { type: string }) => part.type === "text")
             .map((part: { text: string }) => part.text)

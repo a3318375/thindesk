@@ -23,7 +23,9 @@ export type SubagentTask = {
 };
 export type ActivityEntry = {
   id: string;
-  kind: "commentary" | "reasoning" | "tool" | "plan" | "subagent" | "question";
+  kind: "commentary" | "reasoning" | "tool" | "plan" | "subagent" | "question" | "image";
+  /** Filename of a generated image in this run's reply-images archive. */
+  imageFile?: string;
   /** Keep earlier commentary in the activity log after the conversation moves on. */
   beforeSteer?: boolean;
   questions?: AgentQuestion[];
@@ -55,11 +57,15 @@ export type Message = {
   steered?: boolean;
   /** ID of the accepted user input immediately following this saved assistant progress. */
   progressBeforeSteer?: string;
+  /** Archive owner, not an independently executable assistant run. */
+  progressRunId?: string;
   compaction?: { status: "running" | "complete" | "error"; detail?: string };
   runId?: string;
   runBaseline?: TokenBreakdown | null;
   origin?: "web" | ImChannel;
   im?: { routeId: string; context: ImReplyContext };
+  /** Native output count for this run, available before the session totals arrive. */
+  reportedOutputTokens?: number;
   tokenUsage?: TokenBreakdown;
   id: string;
   role: "user" | "assistant";
@@ -90,6 +96,7 @@ export type QueuedMessage = {
   agent: AgentId;
   model: string;
   effort?: string;
+  fastMode?: boolean;
   createdAt: number;
 };
 export type Session = {
@@ -106,6 +113,8 @@ export type Session = {
     skill: string;
   };
   archived?: boolean;
+  // Personal chats share the assistant UI, but only the original session receives IM.
+  personal?: { portrait?: number; fromProject?: boolean };
   updatedAt?: number;
   running?: boolean;
   codexThread?: string;
@@ -113,6 +122,7 @@ export type Session = {
   agent?: AgentId;
   model?: string;
   effort?: string;
+  fastMode?: boolean;
   permission?: string;
   tokenUsage?: TokenUsage;
   queue?: QueuedMessage[];
@@ -145,10 +155,15 @@ export type Desk = {
   folders: string[];
   workspaces: string[];
   workspaceNames?: Record<string, string>;
+  archivedWorkspaces?: string[];
+  workspaceSessionOrder?: Record<string, string[]>;
   sessions: Session[];
   jobs: Job[];
 };
 export const PERSONAL_SESSION_ID = "personal-assistant";
+export const isPersonal = (session: Session) =>
+  session.id === PERSONAL_SESSION_ID || !!session.personal;
+export const PORTRAIT_COUNT = 8;
 
 export const emptyDesk: Desk = {
   folders: [],

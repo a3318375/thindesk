@@ -1,4 +1,6 @@
 import { ArrowLeft } from "lucide-react";
+import { BracketTitle, Stat } from "@endfield-ui/react";
+import { useSkin } from "../../app/skin";
 import { Button, Input, Select } from "../../components/ui";
 import { useState, useEffect, useMemo } from "react";
 import type { Desk, Session } from "../../../../shared/workspace";
@@ -30,6 +32,7 @@ export function Insights({
   select: (session: Session) => void;
 }) {
   const today = localDay(new Date());
+  const endfield = useSkin() !== "classic";
   const [preferred, setPreferred] = useState(
     () => localStorage.getItem(rangeKey) || "近 30 天",
   );
@@ -154,10 +157,12 @@ export function Insights({
   const costs = sessions
     .map((session) => estimate(session, prices))
     .filter((value): value is number => value !== undefined);
-  const groups = [...new Set(sessions.map((session) => session.workspace))];
+  // Archived projects still count towards historical usage, but have no navigation entries.
+  const listed = sessions.filter(session => !desk.archivedWorkspaces?.includes(session.workspace));
+  const groups = [...new Set(listed.map((session) => session.workspace))];
   const activeGroup = groups.includes(group) ? group : "";
   const term = query.trim().toLowerCase();
-  const visible = sessions
+  const visible = listed
     .filter(
       (session) =>
         (!activeGroup || session.workspace === activeGroup) &&
@@ -206,7 +211,7 @@ export function Insights({
   const week = Array.from({ length: 7 }, (_, index) =>
     offsetDay(end || today, index - 6),
   );
-  const detail = data?.sessions.find((session) => session.id === detailId);
+  const detail = listed.find((session) => session.id === detailId);
   const currentModels = [
     ...new Map(
       (data?.sessions || [])
@@ -223,13 +228,15 @@ export function Insights({
     if (original) select(original);
   };
   return (
-    <article className={s.page} aria-label="上下文洞察">
+    <article className={s.page} aria-label="上下文洞察" data-slot={endfield ? "endfield-insights" : undefined}>
       <div className={s.heading}>
         <Button variant="ghost" onClick={back}>
           <ArrowLeft size={16} />
           返回会话
         </Button>
-        <h1>上下文洞察</h1>
+        {endfield
+          ? <BracketTitle level={1} animate={false}>上下文洞察</BracketTitle>
+          : <h1>上下文洞察</h1>}
         <Button variant="ghost" onClick={() => setSettings(true)}>
           <Icon name="im-settings" size={14} />
           统计设置
@@ -353,7 +360,12 @@ export function Insights({
                     sum(sessions.map((session) => session.timedRuns)) +
                     " 次回复",
                 ],
-              ].map(([label, value, description]) => (
+              ].map(([label, value, description]) => endfield ? (
+                <div key={label}>
+                  <Stat label={label} value={value} />
+                  <small>{description}</small>
+                </div>
+              ) : (
                 <div className={paper} key={label}>
                   <small>{label}</small>
                   <b>{value}</b>

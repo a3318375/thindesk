@@ -1,0 +1,383 @@
+/* The style picker is visible in every skin. */
+.skinPicker button::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--foreground);
+}
+.skinPicker button[data-style="endfield"]::before {
+  border-radius: 0;
+  background: #fffa00;
+  border: 1px solid #161616;
+  clip-path: polygon(0 0,100% 0,100% 70%,70% 100%,0 100%);
+}
+.skinPicker button[data-style="endfield-ii"]::before {
+  border-radius: 0;
+  background: linear-gradient(135deg, #191919 0 40%, #fffa00 40% 60%, #191919 60%);
+  border: 1px solid #777;
+}
+@media (max-width: 620px) {
+  .settingsGrid .skinOption { flex-wrap: wrap; gap: 6px; }
+  .settingsGrid .skinPicker { max-width: 100%; gap: 1px; }
+  .settingsGrid .skinPicker button { padding-inline: 6px; gap: 4px; }
+}
+
+/* Keep the beUI tree, composer and message scroller. Only change their surfaces. */
+:root[data-skin="endfield"] {
+  --background: #fff;
+  --sidebar-background: #f4f4f2;
+  --foreground: #161616;
+  --border: #d9d9d6;
+  --muted-foreground: #5c5c5c;
+  --muted-background: #e5e5e1;
+  --hover-background: #eaeae6;
+  --signal: #fffa00;
+  --signal-ink: #161616;
+  --cut: polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
+  --hatch: repeating-linear-gradient(-45deg, transparent 0 5px, currentColor 5px 6px);
+  --terminal: url("../assets/endfield/terminal-light.webp");
+  --head-height: 64px;
+  font-variant-numeric: tabular-nums;
+
+  &[data-theme="dark"] {
+    --background: #222;
+    --foreground: #ededed;
+    --sidebar-background: #191919;
+    --border: #3b3b3b;
+    --muted-foreground: #b4b4b1;
+    --muted-background: #303030;
+    --hover-background: #353535;
+    --terminal: url("../assets/endfield/terminal-dark.webp");
+  }
+  & :is([data-slot="sidebar-wrapper"], [data-mobile="true"][role="dialog"], [data-slot="beui-popover"]) {
+    --border: var(--line);
+    --muted-foreground: var(--secondary-label);
+    --muted-background: var(--soft);
+    --primary: var(--signal);
+    --primary-foreground: var(--signal-ink);
+  }
+  & .frame { border: 0; border-radius: 0; }
+  & .frame::before {
+    content: "";
+    height: 3px;
+    position: absolute;
+    z-index: 5;
+    inset: 0 0 auto;
+    pointer-events: none;
+    background: linear-gradient(90deg,#ff00f0 0 33.333%,var(--signal) 33.333% 66.666%,#00ffa2 66.666%);
+  }
+  & :is([data-slot="sidebar-content"], .conversation) {
+    isolation: isolate;
+    position: relative;
+  }
+  & :is([data-slot="sidebar-content"], .conversation)::before {
+    content: "";
+    position: absolute;
+    inset: var(--head-height) 0 auto auto;
+    width: min(100%, 620px);
+    aspect-ratio: 640/500;
+    pointer-events: none;
+    background-color: var(--foreground);
+    mask: url("../assets/endfield/ridges.svg") center / contain no-repeat;
+    opacity: .08;
+    z-index: -1;
+  }
+  & .hasThread::before { opacity: .055; }
+  & :is(.conversation:not(.hasThread), [data-slot="sidebar-content"]) { background: var(--side); }
+  & [data-slot="sidebar-content"] {
+    padding: 0 12px 14px;
+    gap: 22px;
+    border-right: 1px solid var(--line);
+  }
+  & [data-slot="sidebar-content"]::before {
+    inset: auto auto 0 0;
+    width: 145%;
+    transform: rotate(180deg);
+  }
+  & [data-slot="sidebar-content"] nav::before {
+    content: "THINDESK" / "";
+    display: flex;
+    align-items: center;
+    height: var(--head-height);
+    border-bottom: 1px solid var(--line);
+    margin: 0 -16px 20px;
+    padding-left: 65px;
+    font-size: 18px;
+    letter-spacing: -.025em;
+    font-weight: 870;
+    font-stretch: 125%;
+  }
+  & [data-slot="sidebar-content"] nav::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--head-height) / 2 - 10px);
+    left: 9px;
+    background: currentColor;
+    width: 27px;
+    height: 23px;
+    transform: skew(-20deg);
+    clip-path: polygon(0 0,100% 0,100% 24%,0 24%,0 0,33% 0,33% 36%,100% 36%,100% 61%,69% 61%,69% 36%,59% 36%,59% 100%,33% 100%,33% 0);
+  }
+  & [data-slot="sidebar-content"] nav { position: relative; }
+  & [data-slot="sidebar-content"] .bg-gradient-to-t { display: none; }
+  & nav button, & [role="treeitem"] { border-radius: 0; }
+  & [data-slot="sidebar-menu"] button {
+    color: var(--fg);
+    min-height: 40px;
+    font-weight: 500;
+  }
+  & [data-slot="sidebar-menu"] .newChatLink:not([aria-current]) {
+    clip-path: var(--cut);
+    background: linear-gradient(135deg, transparent calc(100% - 7px), var(--line) 0) var(--bg);
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-weight: 610;
+    @media (hover: hover) {
+      &:hover { background-color: color-mix(in srgb, var(--signal) 13%, var(--bg)); }
+    }
+    &:focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
+    & svg {
+      color: var(--signal-ink);
+      background: var(--signal);
+      box-shadow: 0 0 0 3px var(--signal);
+    }
+  }
+  & [data-slot="sidebar-menu"] button[aria-current] > span.absolute { background: transparent; }
+  & [data-slot="sidebar-menu"] button[aria-current], & .projectList [aria-selected="true"] {
+    background: var(--signal);
+    color: var(--signal-ink);
+    font-weight: 700;
+    clip-path: var(--cut);
+  }
+  & :is(.projectList [aria-selected="true"], [data-slot="sidebar-menu"] button[aria-current]) :is(span,svg) {
+    color: inherit;
+  }
+  & [data-section] {
+    height: auto;
+    padding: 2px 8px 8px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 9px;
+    align-items: end;
+    color: var(--fg);
+  }
+  & [data-section] button[aria-expanded] {
+    flex-direction: column;
+    font-size: 17px;
+    line-height: 1.45;
+    font-weight: 720;
+  }
+  & [data-section] button[aria-expanded]::before,
+  & .threadTitle::before, & .recentSessions h2::before {
+    color: var(--secondary-label);
+    font-size: 10px;
+    line-height: 1.6;
+    font-weight: 660;
+    font-stretch: 118%;
+    letter-spacing: .13em;
+  }
+  & [data-section="projects"] button[aria-expanded]::before { content: "// PROJECTS" / ""; }
+  & [data-section="recent"] button[aria-expanded]::before, & .recentSessions h2::before { content: "// RECENT" / ""; }
+  & [role="treeitem"][data-kind="folder"] { color: var(--fg); font-weight: 610; }
+  & .recentList { margin-top: 26px; }
+  & .recentList [aria-selected=true] { font-weight: 690; background: transparent; }
+
+  & .threadHead { min-height: var(--head-height); }
+  & [data-slot="chat-title"] { font-weight: 680; }
+  & .threadUsage button { font-stretch: 110%; }
+  @container (max-width: 46rem) {
+    & .threadHead .threadUsage :is(button,summary) {
+      font-stretch: 100%;
+      font-size: 11px;
+      padding-inline: 3px;
+      gap: 4px;
+    }
+  }
+  & .threadTitle {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 4px 12px;
+    margin-bottom: 2.3rem;
+    padding: 1.7rem 0 18px;
+    border-bottom: 2px solid currentColor;
+  }
+  & .threadTitle::before { content: "// CONVERSATION" / ""; grid-column: 1 / -1; }
+  & .threadTitle h1 {
+    min-width: 0;
+    margin: 0;
+    font-size: clamp(23px, 4.2cqi, 35px);
+    font-weight: 760;
+    line-height: 1.3;
+    letter-spacing: -.025em;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  & .threadTitle::after, & .recentSessions h2::after {
+    content: "";
+    width: 82px;
+    height: 9px;
+    margin-bottom: 7px;
+    opacity: .22;
+    background: var(--hatch);
+  }
+  & .conversation:not(.hasThread) .seat {
+    margin: auto;
+    padding: clamp(26px, 5vh, 64px) 20px;
+  }
+  & .recentSessions { counter-reset: rank; margin-top: clamp(26px, 4vh, 46px); }
+  & .recentSessions h2 {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid currentColor;
+    margin: 0;
+    color: var(--fg);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  & .recentSessions h2::after { flex: 1; margin: 0; }
+  & .recentSessions > button {
+    min-height: 50px;
+    padding-left: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+  & .recentSessions > button::before {
+    counter-increment: rank;
+    content: counter(rank, decimal-leading-zero) / "";
+    border-right: 1px solid var(--line);
+    padding-right: 14px;
+    font-stretch: 125%;
+    font-weight: 700;
+  }
+  & .recentSessions .sessionChannel { width: 16px; height: 16px; }
+  & .recentSessions .sessionChannel svg { width: 100%; height: 100%; }
+  & .recentCopy small { display: none; }
+  & .recentCopy strong { font-size: 14px; }
+
+  & [data-composer] {
+    /* Leave Stop in monochrome when the queue action appears next to it. */
+    --primary: var(--fg);
+    --primary-foreground: var(--bg);
+    background: var(--bg);
+    border: 1px solid var(--fg);
+    border-radius: 0;
+  }
+  & [data-composer]::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: -1px;
+    width: 55px;
+    height: 4px;
+    background: var(--fg);
+  }
+  & [data-composer]:focus-within { outline: 1px solid var(--fg); }
+  & [data-composer] button { border-radius: 0; }
+  & [data-composer] button[type="submit"] {
+    background: var(--signal);
+    color: var(--signal-ink);
+    clip-path: var(--cut);
+    width: 42px;
+    height: 38px;
+  }
+  & [data-composer] button[type="submit"]:disabled { opacity: .8; }
+  & [data-composer] .modelTrigger { font-weight: 620; color: var(--fg); }
+  & [data-composer] .runnerLabel { font-weight: 440; }
+  & [data-composer] button[type="submit"]:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+  & [data-composer] button[type="submit"] svg { width: 21px; height: 21px; }
+  & [data-composer] button[type="submit"]:enabled:hover { background: var(--fg); color: var(--bg); }
+  & .userMessage .bubble { border-radius: 0; padding: 13px 18px; }
+  & .userMessage .bubble > .absolute { border-inline-end: 3px solid var(--signal); }
+  &[data-theme="dark"] .userMessage .bubble { color: var(--fg); }
+  &[data-theme="dark"] .userMessage .bubble > .absolute { background: #393a37; }
+  & .markdown .aui-md-table :is(th,td) {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    padding-block: 10px;
+    font-size: .94em;
+  }
+  & .markdown .aui-md-table th { background: var(--side); font-weight: 600; }
+  & .messageActivity button[data-status] { min-height: 38px; font-stretch: 110%; }
+  & .messageActivity button[data-status="complete"]::before {
+    content: "✓" / "";
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    font-weight: 700;
+    background: var(--fg);
+    color: var(--bg);
+  }
+  & .messageActivity > [aria-busy] > button::after {
+    content: "";
+    flex: 1;
+    background: var(--line);
+    height: 1px;
+  }
+  & .messageActivity > [aria-busy] > button > svg { order: 1; }
+  & .runLog {
+    border-radius: 0;
+    border-inline-start: 3px solid var(--signal);
+  }
+  /* Keep the toolbar and terminal output dark in both appearances. */
+  &[data-theme="light"] {
+    & .runLog { border-right-color: #bcbcb8; border-bottom-color: #bcbcb8; }
+    & .logViewport { background: var(--side); color-scheme: light; }
+    & .logRow { color: var(--fg); }
+    & .logRow:is(:hover, [aria-expanded="true"]) { background: var(--soft); }
+    & :is(.logTime, .logSource, .logLevel, .logEmpty) { color: var(--muted); }
+    & .logRow[data-level="running"] .logLevel { color: #875200; }
+    & .logRow[data-level="error"] .logLevel { color: #ba2128; }
+    & .logTitle mark { background: var(--signal); color: var(--signal-ink); }
+    & .logDetail { background: #191919; color-scheme: dark; }
+    & .logViewport :is(button, [tabindex]):focus-visible { outline-color: var(--fg); }
+  }
+  & .runLog :is(.logSearch, .logFilters button, .logBadge, .logRow, .logTail, .logDetail) { border-radius: 0; }
+  & .logFilters button[aria-pressed="true"], & .logFilters button[aria-pressed="true"] span {
+    background: var(--signal);
+    color: var(--signal-ink);
+  }
+  & .logRow {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    min-height: 33px;
+  }
+  & .logTitle { font-weight: 500; }
+  & .logTime { font-stretch: 108%; }
+  & .deskDialog, & .settingsGrid :is(.segments, .segments button, .choice, .ui-input) { border-radius: 0; }
+  & .settingsGrid :is(nav, .segments) button.active {
+    background: var(--signal);
+    color: var(--signal-ink);
+    border-color: var(--signal-ink);
+    box-shadow: none;
+  }
+  & .settingsGrid .skinPicker .active::before { background: var(--signal-ink); }
+  & .settingsGrid .appearance button.active {
+    background: var(--soft);
+    color: var(--fg);
+    border-color: var(--fg);
+  }
+  @container (max-width: 550px) {
+    & .threadTitle { margin-bottom: 20px; padding: 2px 0 12px; }
+    & .threadTitle::after { width: 38px; }
+    & .conversation:not(.hasThread) .seat { padding: 22px 14px; }
+    & .recentSessions > button { gap: 9px; }
+    & [data-composer] button[type="submit"] { width: 34px; height: 34px; }
+    & [data-composer] .modelTrigger { max-width: 145px; }
+    & [data-composer] .runnerLabel { display: none; }
+    & .markdown .aui-md-table :is(th,td) { padding: 7px 8px; font-size: .875em; }
+  }
+  @container (max-width: 374px) {
+    & [data-composer] > div:last-child, & [data-composer] > div:last-child > div:last-child { gap: 1px; }
+    & [data-composer] .modelTrigger { gap: 2px; font-size: 12px; }
+  }
+  @container (min-width: 551px) {
+    & [data-composer] { padding-block: 16px 12px; }
+    & [data-composer] > div:last-child { padding-inline: 6px; margin-top: 10px; }
+    & [data-composer] textarea { min-height: 2lh; }
+  }
+}

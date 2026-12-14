@@ -359,6 +359,31 @@ main {
   background: var(--line);
   border-radius: 4px;
 }
+.sidebarMoves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebarMoves button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  padding: 6px 0;
+  border-radius: 6px;
+}
+.sidebarMoves button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebarMoves button:enabled:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.sidebarMoves button:disabled { opacity: .35; cursor: default; }
+.projectSettings { padding-top: 12px; }
+.projectSettings p { margin: 6px 0 14px; color: var(--muted); font-size: 13px; }
+.projectSettings input { width: 100%; }
+.projectSettings .option { flex-wrap: nowrap; cursor: pointer; }
+.projectSettings .option > span { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.projectSettings .option small { font-weight: 400; }
 .option {
   padding: 16px 0;
   min-height: 69px;

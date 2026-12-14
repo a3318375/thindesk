@@ -1,5 +1,7 @@
+import type { MessageQueueProps, QueueEntry } from "../../components/assistant-ui/elements/message-queue";
 import { messageBody } from "../../../../shared/workspace";
 import { useModels } from "../../api/models";
+import type { OutgoingMessage, OutboxRow } from "../../api/messageOutbox";
 import type { AgentId, ModelSelection } from "../../../../shared/models";
 import {
   AssistantRuntimeProvider,
@@ -52,6 +54,7 @@ type Options = {
   agent: AgentId;
   model: string;
   effort?: string;
+  fastMode?: boolean;
 };
 const OptionsContext = createContext<{
   options: Options;
@@ -64,15 +67,13 @@ export function useComposerOptions() {
   if (!context) throw Error("缺少会话运行环境");
   return context;
 }
-const PendingQueueContext = createContext<{
-  paused: boolean;
-  entries?: Session["queue"];
-  error?: string;
-  resume: () => void;
-}>({ paused: false, resume: () => {} });
+const PendingQueueContext = createContext<MessageQueueProps>({ paused: false, entries: [], resume: () => {} });
 export const usePendingQueue = () => useContext(PendingQueueContext);
 export function AssistantProvider({
   session,
+  outgoingQueue,
+  retryOutgoing,
+  discardOutgoing,
   workspace,
   lastSelection,
   selectionReady,
@@ -84,6 +85,9 @@ export function AssistantProvider({
   children,
 }: {
   session?: Session;
+  outgoingQueue: OutboxRow[];
+  retryOutgoing: (item: OutgoingMessage) => void;
+  discardOutgoing: (id: string) => void;
   workspace: string;
   lastSelection?: ModelSelection;
   selectionReady: boolean;
@@ -99,7 +103,8 @@ export function AssistantProvider({
     model: string,
     immediate?: boolean,
     effort?: string,
-  ) => Promise<void>;
+    fastMode?: boolean,
+  ) => Promise<boolean>;
   stop: () => void;
   queueAction: (operation: Record<string, unknown>) => Promise<void>;
 }) {
@@ -120,20 +125,25 @@ export function AssistantProvider({
     setPreviousScope(scope);
     setOverride(undefined);
   }
+  const queued = session?.queue?.at(-1);
   const selection = override || (session
-    ? { agent: session.agent || (session.piSession ? "pi" : "codex"), model: session.model || "", effort: session.effort }
+    ? { agent: session.agent || (session.piSession ? "pi" : "codex"), model: session.model || "", effort: session.effort,
+        fastMode: queued && queued.agent === session.agent && queued.model === session.model ? queued.fastMode : session.fastMode }
     : lastSelection || legacySelection);
   const agent = selection?.agent || "codex";
   const { groups: catalog } = useModels();
   const needDefault = selectionReady && !selection?.model && !session?.codexThread && !session?.piSession;
   const model = selection?.model || (needDefault ? catalog.find(group => group.id === agent)?.defaultModel : "") || "";
+  const codex = agent === "codex" ? catalog.find(group => group.id === "codex") : undefined;
+  const supportsFast = codex?.models.some(entry => entry.id === (model || codex.defaultModel) && entry.supportsFast);
   const options: Options = {
     mode, agent, model, effort: selection?.effort,
+    fastMode: supportsFast ? selection?.fastMode === true : undefined,
     permission: agent === "pi" && permission === "工作区内修改" ? "仅可查看" : permission,
   };
   function configure(value: Options) {
-    if (value.agent !== agent || value.model !== model || value.effort !== options.effort)
-      setOverride({ agent: value.agent, model: value.model, effort: value.effort });
+    if (value.agent !== agent || value.model !== model || value.effort !== options.effort || value.fastMode !== options.fastMode)
+      setOverride({ agent: value.agent, model: value.model, effort: value.effort, fastMode: value.fastMode });
     setPermission(value.permission);
     setMode(value.mode);
   }
@@ -144,8 +154,7 @@ export function AssistantProvider({
         : undefined,
     [],
   );
-  const [submitting, setSubmitting] = useState(false);
-  async function dispatch(message: AppendMessage, immediate = false) {
+  function dispatch(message: AppendMessage, immediate = false) {
     const text = message.content
       .filter((part) => part.type === "text")
       .map((part) => part.text)
@@ -154,41 +163,30 @@ export function AssistantProvider({
       message.attachments?.flatMap((attachment) =>
         attachment.file ? [attachment.file] : [],
       ) ?? [];
-    setSubmitting(true);
-    try {
-      await send(
-        text,
-        files,
-        options.mode,
-        options.permission,
-        options.agent,
-        options.model,
-        immediate,
-        options.effort,
-      );
-      setOverride(current => current === override ? undefined : current);
-    } catch {
-      const existing = runtime.thread.composer.getState().text;
-      runtime.thread.composer.setText(existing ? text + "\n" + existing : text);
-      for (const file of files)
-        await runtime.thread.composer.addAttachment(file);
-    } finally {
-      setSubmitting(false);
-    }
+    if (draftScope.current && sessionStorage.getItem(draftScope.current) === text)
+      sessionStorage.removeItem(draftScope.current);
+    void send(text, files, options.mode, options.permission, options.agent, options.model, immediate, options.effort, options.fastMode)
+      .then(accepted => {
+        if (accepted) setOverride(current => current === override ? undefined : current);
+      });
   }
   function act(operation: Record<string, unknown>) {
     void queueAction(operation).catch(() => {});
   }
+  const entries: QueueEntry[] = (session?.queue ?? []).map(item => ({
+    id: item.id, text: item.text || item.attachments.map(file => file.name).join("、"),
+    locked: item.steering, note: item.steering ? "正在交给 CLI…" : item.steeringNote,
+  }));
+  for (const item of outgoingQueue) {
+    entries.push({
+      id: item.id, text: item.text || item.files.map(file => file.name).join("、"),
+      local: true, locked: !item.error,
+      note: item.waiting ? "等待前一条消息处理" : item.error ? undefined : "发送中…",
+      failure: item.error ? { message: item.error, retry: () => retryOutgoing(item) } : undefined,
+    });
+  }
   const queue: ExternalThreadQueueAdapter = {
-    items: (session?.queue ?? []).map((item) => {
-      const text =
-        item.text || item.attachments.map((file) => file.name).join("、");
-      return {
-        id: item.id,
-        prompt: text,
-        parts: [{ type: "text" as const, text }],
-      };
-    }),
+    items: entries.map(({ id, text }) => ({ id, prompt: text, parts: [{ type: "text", text }] })),
     steerItems: [],
     enqueue: (message) => {
       void dispatch(message);
@@ -198,7 +196,11 @@ export function AssistantProvider({
       void dispatch(message, message.steer === true);
     },
     move: (id, placement) => act({ action: "queue-move", id, placement }),
-    remove: (id) => act({ action: "queue-remove", id }),
+    remove: (id) => {
+      const local = outgoingQueue.find(item => item.id === id);
+      if (!local) act({ action: "queue-remove", id });
+      else if (local.error) discardOutgoing(id);
+    },
     edit: (id, message) =>
       act({
         action: "queue-edit",
@@ -213,10 +215,10 @@ export function AssistantProvider({
     messages: session?.messages ?? [],
     convertMessage,
     isRunning: !!session?.running,
-    isSendDisabled: !selectionReady || !workspace || submitting,
+    isSendDisabled: !selectionReady || !workspace,
     onCancel: async () => stop(),
     adapters: { attachments, dictation },
-    onNew: dispatch,
+    onNew: async message => dispatch(message),
     queue,
   });
   return (
@@ -224,7 +226,7 @@ export function AssistantProvider({
       <PendingQueueContext.Provider
         value={{
           paused: !!session?.queuePaused,
-          entries: session?.queue,
+          entries,
           error: session?.queueError,
           resume: () => act({ action: "queue-resume" }),
         }}

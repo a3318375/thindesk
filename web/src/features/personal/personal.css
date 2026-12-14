@@ -1,0 +1,321 @@
+main.personalLayout {
+  flex-direction: row;
+}
+.personalLayout > .conversation {
+  min-width: 0;
+  flex: 1;
+}
+.personalLayout .threadHead,
+.personalLayout .threadHead[data-has-stats] {
+  display: flex;
+  padding-block: 0;
+  min-height: var(--head-height, 64px);
+}
+.personalHeading {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+}
+.personalHeading > span:last-child {
+  min-width: 0;
+}
+.personalHeading strong,
+.personalHeading small,
+.personalCardTitle strong,
+.personalPreview,
+.personalMeta span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.personalHeading strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+.personalHeading small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+/* Each square in the atlas is also used as a cropped card illustration. */
+.assistantPortrait {
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
+  background: url("./portraits.webp") no-repeat;
+  background-size: 400% 200%;
+}
+.personalHeading .assistantPortrait { width: 40px; border-radius: 7px; }
+.personalLayout .assistantMessage [data-slot="message-avatar"] {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.personalLayout .assistantMessage [data-slot="message-header"] > span:first-child {
+  max-width: 65%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.personalList {
+  --yellow: #fff400;
+  width: clamp(288px, 22vw, 358px);
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+.personalList header {
+  height: var(--head-height, 64px);
+  flex-shrink: 0;
+  padding: 0 19px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.personalList header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+.personalList header button {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border-radius: 4px;
+}
+.personalList .addAssistant {
+  background: var(--fg);
+  color: var(--bg);
+  clip-path: polygon(0 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%);
+}
+.personalList .addAssistant:hover { background: var(--yellow); color: #131313; }
+.personalSearch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  margin: 16px 16px 3px;
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  min-height: 36px;
+  border-radius: 4px;
+}
+.personalSearch:focus-within { border-color: var(--muted); }
+.personalSearch input[type=search] {
+  font-size: 13px;
+  width: 0;
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+}
+.personalFilters {
+  display: flex;
+  padding: 0 19px;
+  gap: 27px;
+  margin: 2px 0 11px;
+}
+.personalFilters button {
+  position: relative;
+  height: 42px;
+  padding: 0 1px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 520;
+}
+.personalFilters button:hover,
+.personalFilters [aria-pressed=true] { color: var(--fg); }
+.personalFilters [aria-pressed=true] { font-weight: 710; }
+.personalFilters [aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--yellow);
+}
+.personalCards {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  padding: 2px 10px 16px;
+  overflow-anchor: none;
+}
+.personalCard {
+  --paper: var(--bg);
+  --ink: var(--fg);
+  --edge: var(--line);
+  --cut: polygon(7px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 7px);
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  position: relative;
+  clip-path: var(--cut);
+  width: 100%;
+  height: 86px;
+  margin-bottom: 7px;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  background: var(--edge);
+  border-radius: 3px;
+}
+.personalCard::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  clip-path: var(--cut);
+  background: var(--paper);
+  z-index: -1;
+}
+.personalCard::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  bottom: 6px;
+  width: 19px;
+  height: 4px;
+  background: repeating-linear-gradient(121deg, transparent 0 2px, var(--edge) 2px 4px);
+}
+.personalCard:hover { --paper: var(--soft); --edge: var(--muted); }
+.personalCard[aria-current=true] {
+  --paper: #202021;
+  --ink: #fff;
+  --edge: var(--yellow);
+  box-shadow: inset 6px 0 var(--yellow);
+}
+.personalCard[aria-current=true]::before { left: 4px; }
+.personalCard:focus-visible::before { outline: 2px solid var(--ink); outline-offset: -4px; }
+.personalCard .assistantPortrait {
+  --focus-y: 32%;
+  position: absolute;
+  width: min(41%, 122px);
+  top: var(--focus-y);
+  right: 1px;
+  mask-image: linear-gradient(116deg, transparent 14%, black 14% 16%, transparent 16% 18%, black 18%);
+  transform: translateY(calc(-1 * var(--focus-y)));
+}
+/* Keep the book and camera visible in the wide card crop. */
+.personalCard [data-portrait="2"] { --focus-y: 58%; }
+.personalCard [data-portrait="7"] { --focus-y: 73%; }
+.personalCardInfo {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  width: 57%;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding-left: 12px;
+  position: relative;
+  z-index: 1;
+}
+.personalCardTitle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+}
+.personalCardTitle svg { flex: none; }
+.personalCardTitle strong { font-size: 16px; font-weight: 720; }
+.personalCard[aria-current=true] svg { color: var(--yellow); }
+.personalPreview,
+.personalMeta {
+  margin-left: 25px;
+  color: color-mix(in srgb, var(--ink) 71%, var(--paper));
+}
+.personalPreview {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 19px;
+}
+.personalPreview[data-busy=true] { color: var(--ink); font-weight: 650; }
+.personalMeta {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 1px;
+}
+.personalMeta time { margin-left: auto; flex: none; }
+.personalMeta b { font-size: 10px; }
+.personalDrawer.deskDialog {
+  width: min(400px, calc(100vw - 24px));
+  padding: 0;
+}
+.personalDrawer .personalList {
+  width: 100%;
+  height: min(82dvh, 780px);
+  border: 0;
+}
+.personalUsage .threadUsage { flex-wrap: wrap; row-gap: 10px; }
+.personalUsage .threadUsage details[open] p { position: static; }
+.personalDialog.deskDialog { width: 436px; padding: 22px; }
+.personalDialog form { min-width: 0; gap: 16px; }
+.personalDialog .ui-input { width: 100%; min-width: 0; }
+.personalDialog .personalRemove { margin-right: auto; color: #dc4545; }
+.personalAgents {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+.personalAgents button { flex: 1; height: 32px; border-radius: 4px; font-size: 14px; }
+.personalAgents [aria-pressed=true] { background: var(--bg); box-shadow: 0 1px 3px #0002; font-weight: 650; }
+.personalAvatarLabel,
+.personalAvatarLabel button { display: flex; align-items: center; gap: 6px; }
+.personalAvatarLabel { justify-content: space-between; font-size: 14px; }
+.personalAvatarLabel button { color: var(--muted); font-size: 12px; }
+.personalAvatarLabel button[aria-pressed=true] { color: var(--fg); }
+.personalPicker {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 7px;
+}
+.personalPicker button {
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  position: relative;
+}
+.personalPicker button[aria-pressed=true] {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.personalPicker button[aria-pressed=true]::after {
+  content: "✓";
+  color: #151515;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  line-height: 22px;
+  background: #fff400;
+}
+.personalSource { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+@container (max-width: 590px) {
+  .personalLayout .threadHead,
+  .personalLayout .threadHead[data-has-stats] { gap: 2px; padding-inline: 6px; }
+  .personalLayout .personalHeading { gap: 6px; }
+  .personalLayout .personalHeading strong { font-size: 14px; }
+  .personalLayout .personalHeading small { font-size: 10px; }
+  .personalLayout .personalHeading .assistantPortrait { width: 31px; }
+  .personalLayout .threadHead [aria-label="打开右侧边栏"] { display: none; }
+}

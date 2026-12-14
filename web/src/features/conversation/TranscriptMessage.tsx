@@ -10,9 +10,12 @@ import {
   StreamingResponse,
   type StreamingResponseFeedback,
 } from "@thindesk/ui";
-import { Bot, User } from "lucide-react";
+import { Clock, UserBubble } from "./UserBubble";
+import { Portrait, portraitOf } from "../personal/Portrait";
+import { User } from "lucide-react";
 import { SubagentTasks } from "./SubagentTasks";
 import { AgentRequests } from "./AgentRequests";
+import { GeneratedImages } from "./GeneratedImages";
 import { Check, CircleAlert } from "lucide-react";
 import { copyText } from "../../components/clipboard";
 import { MessagePrimitive } from "@assistant-ui/react";
@@ -22,8 +25,8 @@ import { ReplyImageMessage } from "./ChatImage";
 import { StoredAttachments } from "./StoredAttachments";
 import { ErrorState } from "../../components/assistant-ui/elements/error-state";
 import { StoppedRun } from "../../components/assistant-ui/elements/stopped-run";
-import { messageBody } from "../../../../shared/workspace";
-import type { Message } from "../../../../shared/workspace";
+import { messageBody, PERSONAL_SESSION_ID } from "../../../../shared/workspace";
+import type { Message, Session } from "../../../../shared/workspace";
 import { Activity, CommentaryBubble } from "./Activity";
 import { TurnChanges } from "./TurnChanges";
 import { compact } from "../usage";
@@ -61,22 +64,10 @@ function Copy({ text }: { text: string }) {
     </MotionButton>
   );
 }
-function Clock({ at }: { at?: number }) {
-  if (at === undefined) return null;
-  const date = new Date(at);
-  return (
-    <time dateTime={date.toISOString()}>
-      {date.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })}
-    </time>
-  );
-}
 type Props = {
   workspace: string;
   message: Message;
+  currentEvents?: Message;
   timestamp?: number;
   duration?: number;
   trajectory: boolean;
@@ -88,12 +79,13 @@ type Props = {
   recover?: (action: "retry-turn" | "continue-turn") => Promise<void>;
   turnUsage?: { tokens: number; cached: number };
   context?: () => void;
-  personal: boolean;
+  personal?: Session;
   branch?: () => void;
   answer: (id: string, approved: boolean) => void;
 };
 export function TranscriptMessage({
   message: m,
+  currentEvents = m,
   workspace,
   timestamp,
   duration,
@@ -134,9 +126,9 @@ export function TranscriptMessage({
     m.reasoning ||
     m.command ||
     m.hasCommand ||
-    m.activity?.length
+    currentEvents.activity?.length
   );
-  if (trajectory && !hasSteps && !m.approval && !m.requests?.length) return null;
+  if (trajectory && !hasSteps && !m.approval && !currentEvents.requests?.length) return null;
   return (
     <MessagePrimitive.Root asChild>
       <ChatMessage
@@ -149,14 +141,14 @@ export function TranscriptMessage({
         data-message-id={m.id}
       >
         {personal && (
-          <MessageAvatar>{m.role === "user" ? <User /> : <Bot />}</MessageAvatar>
+          <MessageAvatar>{m.role === "user" ? <User /> : <Portrait index={portraitOf(personal)} />}</MessageAvatar>
         )}
         <MessageContent
           className={m.role === "assistant" ? "gap-3" : undefined}
         >
           {personal && (
             <MessageHeader>
-              <span>{m.role === "user" ? tr("用户") : tr("助手")}</span>
+              <span>{m.role === "user" ? tr("用户") : personal.id === PERSONAL_SESSION_ID && personal.title === "个人助手" ? tr("助手") : personal.title}</span>
               <Clock at={timestamp} />
             </MessageHeader>
           )}
@@ -168,13 +160,7 @@ export function TranscriptMessage({
               {m.steered && (
                 <small className="muted">补充指令 · 已交给运行器</small>
               )}
-              {m.text && (
-                <MessageBubble variant="solid">
-                  <MessageBubbleContent className="bubble whitespace-pre-wrap">
-                    {m.text}
-                  </MessageBubbleContent>
-                </MessageBubble>
-              )}
+              {m.text && <UserBubble text={m.text} />}
               <div className="messageActions userActions">
                 {personal && <small>{m.origin && m.origin !== "web" ? m.origin : "网页"}</small>}
 
@@ -196,10 +182,12 @@ export function TranscriptMessage({
               {m.compaction.detail && <small>{m.compaction.detail}</small>}
             </div>
           )}
-          {m.progressBeforeSteer && !trajectory && <CommentaryBubble text={m.text} />}
+          {m.progressBeforeSteer && !trajectory && (
+            <ReplyImageMessage.Provider value={m.id}><CommentaryBubble text={m.text} /></ReplyImageMessage.Provider>
+          )}
           {m.role === "assistant" && !m.progressBeforeSteer && (
             <Activity
-              message={m}
+              message={currentEvents}
               running={running}
               duration={duration}
               expanded={expanded || trajectory}
@@ -207,8 +195,9 @@ export function TranscriptMessage({
               showLiveCommentary={!trajectory && !hideReply && !body.trim()}
               attention={
                 <>
-                  <SubagentTasks message={m} running={running} />
-                  <AgentRequests message={m} />
+                  <SubagentTasks message={currentEvents} running={running} />
+                  <AgentRequests message={currentEvents} />
+                  <GeneratedImages message={currentEvents} running={running} />
                 </>
               }
             >
@@ -352,5 +341,22 @@ export function TranscriptMessage({
         </MessageContent>
       </ChatMessage>
     </MessagePrimitive.Root>
+  );
+}
+
+export function BeforeSteer({ message, personal, running, expanded, hidden }: {
+  message: Message; personal?: Session; running: boolean; expanded: boolean; hidden: boolean;
+}) {
+  if (hidden && !message.requests?.length && !message.activity?.some(entry => entry.kind === "question" || entry.kind === "image" || entry.subagent))
+    return null;
+  return (
+    <ChatMessage from="assistant" className="transcriptMessage assistantMessage" aria-label="补充前的工作记录">
+      {personal && <MessageAvatar><Portrait index={portraitOf(personal)} /></MessageAvatar>}
+      <MessageContent className="gap-3">
+        <Activity message={message} running={false} earlierSegment expanded={expanded}
+          hidden={hidden} showLiveCommentary={false}
+          attention={<><SubagentTasks message={message} running={running} /><AgentRequests message={message} /><GeneratedImages message={message} running={running} /></>} />
+      </MessageContent>
+    </ChatMessage>
   );
 }

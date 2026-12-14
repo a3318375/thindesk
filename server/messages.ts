@@ -10,14 +10,16 @@ export function enqueueMessage(
   sessionId?: string,
   channel?: ImChannel,
   immediate = false,
+  newSessionId?: string,
 ) {
   let session = state.sessions.find(
-    (session) => session.id === sessionId && session.workspace === workspace,
+    (session) => session.id === (sessionId ?? newSessionId),
   );
+  if (session && session.workspace !== workspace) throw Error("会话不属于当前项目");
   if (sessionId && !session) throw Error("会话不存在");
   if (!session) {
     session = {
-      id: randomUUID(),
+      id: newSessionId ?? randomUUID(),
       workspace,
       title: (
         pending.text.trim() ||
@@ -29,6 +31,7 @@ export function enqueueMessage(
       agent: pending.agent,
       model: pending.model,
       effort: pending.effort,
+      fastMode: pending.fastMode,
       permission: pending.permission,
       mode: pending.mode,
     };

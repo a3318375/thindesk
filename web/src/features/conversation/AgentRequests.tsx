@@ -209,37 +209,24 @@ function Request({
   );
 }
 export function AgentRequests({ message }: { message: Message }) {
-  return (
-    <>
-      {message.requests?.map((request) => (
-        <Request key={request.id} request={request} message={message} />
-      ))}
-      {message.activity
-        ?.filter(
-          (entry) => entry.kind === "question" && entry.questions?.length,
-        )
-        .map((entry) => {
-          const reply = message.questionReplies?.[entry.id];
-          return (
-            <Request
-              key={"async:" + entry.id}
-              message={message}
-              asyncQuestion
-              request={{
-                id: entry.id,
-                kind: "question",
-                title: "需要你的回答",
-                questions: entry.questions!,
-                status: reply?.cancelled
-                  ? "cancelled"
-                  : reply
-                    ? "answered"
-                    : "pending",
-                answers: reply?.answers,
-              }}
-            />
-          );
-        })}
-    </>
-  );
+  const cards = (message.requests || []).map(request => ({ request, asyncQuestion: false }));
+  for (const entry of message.activity || []) {
+    if (entry.kind !== "question" || !entry.questions?.length) continue;
+    const reply = message.questionReplies?.[entry.id];
+    cards.push({
+      asyncQuestion: true,
+      request: {
+        id: entry.id, kind: "question", title: "需要你的回答",
+        questions: entry.questions, observedAt: entry.observedAt,
+        status: reply?.cancelled ? "cancelled" : reply ? "answered" : "pending",
+        answers: reply?.answers,
+      },
+    });
+  }
+  if (cards.every(card => card.request.observedAt !== undefined))
+    cards.sort((a, b) => a.request.observedAt! - b.request.observedAt!);
+  return cards.map(({ request, asyncQuestion }) => (
+    <Request key={(asyncQuestion ? "async:" : "native:") + request.id}
+      request={request} message={message} asyncQuestion={asyncQuestion} />
+  ));
 }

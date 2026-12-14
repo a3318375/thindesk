@@ -1,7 +1,10 @@
 import { Button, Input, Switch } from "../../components/ui";
 import { useText } from "../../app/locale/text";
+import { fontFor, fonts, skinFor, skins } from "../../app/skin";
 import { useState } from "react";
+import { CodexIdleSetting } from "./CodexIdleSetting";
 import { ModelSettings } from "./ModelSettings";
+import { ProjectSettings } from "./ProjectSettings";
 import { modelPreference } from "./modelVisibility";
 import { Agents } from "./Agents";
 import { Choice } from "./Choice";
@@ -15,11 +18,12 @@ export const defaultChatFontSize = 16;
 const sections = [
   "通用设置",
   "模型",
+  "项目管理",
   "自动化任务",
   "上下文洞察",
   "Agent 设置",
   "IM机器人",
-  "破甲台 · jailbreak",
+  "破甲台",
 ];
 const rows = [
   ["权限", "选择新会话的默认权限模式", "完全权限", "仅可查看", "工作区内修改"],
@@ -36,6 +40,8 @@ const rows = [
     "Português",
   ],
   ["外观", "", "浅色", "深色", "跟随系统"],
+  ["界面风格", "", ...Object.keys(skins)],
+  ["界面字体", "Aa Bb 0123456789", ...Object.keys(fonts)],
   ["字号大小", "用于消息正文和输入框", String(defaultChatFontSize)],
   [
     "工作步骤展示",
@@ -82,7 +88,9 @@ export function Settings({
   close,
   openPanel,
   workspace,
-}: {
+  desk,
+  setArchived,
+}: React.ComponentProps<typeof ProjectSettings> & {
   workspace?: string;
   values: Preferences;
   update: (k: string, v: string) => void;
@@ -113,7 +121,7 @@ export function Settings({
                   className={tab === n ? "active" : ""}
                   onClick={() => ["自动化任务", "上下文洞察"].includes(n) ? openPanel(n) : setTab(n)}
                 >
-                  <Icon name={["pref0", "pref2", "clock", "context", "pref3", "pref4", "pref5"][i]} />
+                  <Icon name={["pref0", "pref2", "folder", "clock", "context", "pref3", "pref4", "pref5"][i]} />
                   <span>{tr(n)}</span>
                 </Button>
               ),
@@ -124,7 +132,7 @@ export function Settings({
             <>
               {rows.map(([key, desc, ...opts]) => (
                 <div
-                  className={key === "外观" ? "option appearance" : "option"}
+                  className={key === "外观" ? "option appearance" : key === "界面风格" ? "option skinOption" : "option"}
                   key={key}
                 >
                   <div>
@@ -146,6 +154,24 @@ export function Settings({
                           {tr(v)}
                         </Button>
                       ))}
+                    </div>
+                  ) : key === "界面风格" ? (
+                    <div className="segments skinPicker" role="group" aria-label={tr(key)}>
+                      {opts.map((v) => {
+                        const selected = (values[key] || opts[0]) === v;
+                        return (
+                          <Button
+                            variant="ghost"
+                            key={v}
+                            data-style={skinFor(v)}
+                            className={selected ? "active" : ""}
+                            aria-pressed={selected}
+                            onClick={() => update(key, v)}
+                          >
+                            {tr(v)}
+                          </Button>
+                        );
+                      })}
                     </div>
                   ) : opts[0] === "开关" ? (
                     <Switch
@@ -191,14 +217,20 @@ export function Settings({
                       label={key}
                       options={opts}
                       value={values[key] || opts[0]}
+                      preview={key === "界面字体" ? (v) => (
+                        <span aria-hidden="true" data-font={fontFor(v, skinFor(values["界面风格"]))}>Aa 012345</span>
+                      ) : undefined}
                       onChange={(v) => update(key, v)}
                     />
                   )}
                 </div>
               ))}
+              <CodexIdleSetting />
             </>
           ) : tab === "模型" ? (
             <ModelSettings preference={values[modelPreference]} change={next => update(modelPreference, JSON.stringify(next))} />
+          ) : tab === "项目管理" ? (
+            <ProjectSettings desk={desk} setArchived={setArchived} />
           ) : tab === "Agent 设置" ? (
             <Agents workspace={workspace} />
           ) : tab === "IM机器人" ? (

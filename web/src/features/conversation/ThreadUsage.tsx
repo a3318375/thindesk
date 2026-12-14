@@ -2,7 +2,7 @@ import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton } 
 import { isRunReply, type Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
 import { compact, tokensOf, turnOutputRate, turnsOf } from "../usage";
-import { CodexQuota } from "./CodexQuota";
+import { AccountQuota } from "./AccountQuota";
 
 const rateNumber = new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: 3 });
 const detailNumber = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 3 });
@@ -33,7 +33,7 @@ function OutputRate({ session }: { session: Session }) {
   );
 }
 
-function ContextUsageButton({
+export function ContextUsageButton({
   usage,
   onClick,
 }: {
@@ -102,7 +102,7 @@ export function ThreadUsage({
         </MotionButton>
       )}
       <ContextUsageButton usage={actual} onClick={openInsights} />
-      <CodexQuota />
+      <AccountQuota />
       <OutputRate session={session} />
     </div>
   );

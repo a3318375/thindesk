@@ -8,6 +8,7 @@ function sameMessage(a: Message, b: Message) {
     a.role === b.role &&
     a.text === b.text &&
     a.steered === b.steered &&
+    a.reportedOutputTokens === b.reportedOutputTokens &&
     a.progressBeforeSteer === b.progressBeforeSteer &&
     a.interruptedTextPrefix === b.interruptedTextPrefix &&
     JSON.stringify(a.tokenUsage) === JSON.stringify(b.tokenUsage) &&

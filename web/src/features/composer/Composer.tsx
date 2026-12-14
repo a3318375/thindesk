@@ -1,12 +1,15 @@
+import { attachmentLimitError } from "../../../../shared/attachment-limits";
 import { DelegateTask } from "./DelegateTask";
 import { EffortPicker } from "../../components/assistant-ui/EffortPicker";
 import { MessageQueue } from "../../components/assistant-ui/elements/message-queue";
 import { ModelPicker } from "../../components/assistant-ui/ModelPicker";
 import { ComposerAttachments } from "../../components/assistant-ui/ComposerAttachments";
 import { MotionButton, PromptInput } from "@thindesk/ui";
-import { Plus, Square, Mic } from "lucide-react";
+import { Button as ActionButton, SectionTitle, Textarea } from "@endfield-ui/react";
+import { ArrowUpRight, Plus, Square, Mic, Zap } from "lucide-react";
+import { useSkin } from "../../app/skin";
 import { ComposerPrimitive, useAui, useAuiState } from "@assistant-ui/react";
-import { useComposerOptions } from "../conversation/AssistantProvider";
+import { useComposerOptions, usePendingQueue } from "../conversation/AssistantProvider";
 import { IconButton, Button } from "../../components/ui";
 import { useText } from "../../app/locale/text";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +24,7 @@ const permissionIcons: Record<string, string> = {
 };
 
 type Props = {
+  discardedDraftScope: { current: string | null };
   modelPreference?: string;
   workspace: string;
   projectName: string;
@@ -31,6 +35,7 @@ type Props = {
   pick: (anchor: HTMLElement) => void;
   downloadLog: () => void;
   personal: boolean;
+  personalName?: string;
   popupLayout?: Popover["layout"];
   menu: (
     el: HTMLElement,
@@ -38,13 +43,27 @@ type Props = {
     layout?: Popover["layout"],
   ) => void;
 };
+function EndfieldSubmit({ disabled, label, queued }: { disabled: boolean; label: string; queued: boolean }) {
+  const tr = useText();
+  return (
+    <ActionButton type="submit" variant="action" size="sm" className={s.send}
+      disabled={disabled} aria-label={label} title={label}>
+      <span>{tr(queued ? "排队发送" : "发送")}</span>
+      <ArrowUpRight size={17} aria-hidden />
+    </ActionButton>
+  );
+}
+
 export function Composer(p: Props) {
   const tr = useText();
+  const second = useSkin() === "endfield-ii";
   const aui = useAui();
   const draft = useAuiState((s) => s.composer.text);
   const files = useAuiState((s) => s.composer.attachments);
+  const attachmentError = attachmentLimitError(files.length, files.reduce((sum, f) => sum + (f.file?.size ?? 0), 0));
   const canSend = useAuiState((s) => s.composer.canSend);
   const { options, configure, draftScope } = useComposerOptions();
+  const queue = usePendingQueue();
   const { mode, permission, agent } = options;
   const setMode = (mode: string) => configure({ ...options, mode });
   const setPermission = (permission: string) =>
@@ -69,13 +88,19 @@ export function Composer(p: Props) {
   const key = "draft/" + p.workspace + "/" + p.session;
   useEffect(() => {
     if (draftScope.current !== key) {
+      const discarded = p.discardedDraftScope.current;
+      p.discardedDraftScope.current = null;
+      if (discarded && !p.session && draftScope.current === key + discarded) {
+        sessionStorage.removeItem(draftScope.current);
+      } else {
+        aui.composer.reset();
+        aui.composer.setText(sessionStorage.getItem(key) || "");
+      }
       draftScope.current = key;
-      aui.composer.reset();
-      aui.composer.setText(sessionStorage.getItem(key) || "");
     }
     setCommandQuery(null);
     setDelegateDraft(null);
-  }, [key, aui, draftScope]);
+  }, [key, aui, draftScope, p.session, p.discardedDraftScope]);
   useEffect(() => {
     sessionStorage.setItem(key, draft);
   }, [draft, key]);
@@ -105,9 +130,14 @@ export function Composer(p: Props) {
     <div className={s.stack + " " + (p.hero ? s.hero : "")}>
       {p.hero && (
         <>
-          <header className={s.headline}>
-            <h1>{p.personal ? tr("个人助手") : "有什么可以帮你？"}</h1>
-          </header>
+          {second ? (
+            <SectionTitle variant="band" level={1} className={s.banner}
+              subtitle={p.personal ? "Personal" : "Workspace"}>
+              {p.personalName || tr("新建会话")}
+            </SectionTitle>
+          ) : <header className={s.headline}>
+            <h1>{p.personalName || "有什么可以帮你？"}</h1>
+          </header>}
           {!p.personal && (
             <div className={s.choices}>
               <Button variant="ghost" onClick={(e) => p.pick(e.currentTarget)}>
@@ -152,7 +182,7 @@ export function Composer(p: Props) {
           }}
         />
       )}
-      <MessageQueue />
+      <MessageQueue {...queue} />
       {!p.workspace && !p.hero && (
         <Button
           variant="ghost"
@@ -163,6 +193,8 @@ export function Composer(p: Props) {
         </Button>
       )}
       <PromptInput
+        inputComponent={second ? Textarea : undefined}
+        submitComponent={second ? EndfieldSubmit : undefined}
         value={draft}
         disabled={!p.workspace}
         minRows={1}
@@ -176,7 +208,7 @@ export function Composer(p: Props) {
         }}
         loading={p.running}
         queueWhileLoading
-        canSubmit={canSend}
+        canSubmit={canSend && !attachmentError}
         onStop={() => aui.thread.cancelRun()}
         onSubmit={() => aui.composer.send()}
         onValueChange={(value) => {
@@ -221,6 +253,10 @@ export function Composer(p: Props) {
               return;
             }
           }
+          if (e.key === "Enter" && attachmentError && (!e.shiftKey || e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            return;
+          }
           if (e.key === "Enter" && e.shiftKey && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             aui.composer.send({ steer: true });
@@ -242,6 +278,7 @@ export function Composer(p: Props) {
               />
             )}
             {files.length > 0 && <ComposerAttachments files={files} />}
+            {attachmentError && <p role="alert" className="text-sm text-destructive">{tr(attachmentError)}</p>}
           </>
         }
         leadingAction={
@@ -312,6 +349,17 @@ export function Composer(p: Props) {
         }
         trailingActions={
           <>
+            {options.fastMode !== undefined && (
+              <IconButton
+                type="button"
+                icon={Zap}
+                className={s.fastMode}
+                aria-label={tr("快速模式")}
+                aria-pressed={options.fastMode}
+                title={tr(options.fastMode ? "快速模式已开启，点击切回标准速度" : "开启快速模式，消耗更多额度")}
+                onClick={() => configure({ ...options, fastMode: !options.fastMode })}
+              />
+            )}
             <EffortPicker spent={p.reasoningTokens} />
             <ModelPicker triggerRef={modelButton} preference={p.modelPreference} />
             {dictating ? (

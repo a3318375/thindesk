@@ -1,4 +1,36 @@
+@font-face {
+  font-family: Saira;
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+  font-display: swap;
+  src: url("/fonts/saira/Saira.ttf") format("truetype");
+}
+
+[data-font="geist"] {
+  --font-sans: "Geist Variable", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+}
+[data-font="saira"] {
+  --font-sans: Saira, "Noto Sans SC", system-ui, sans-serif;
+}
+[data-font="system"] {
+  --font-sans: system-ui, sans-serif;
+}
+.settingsChoice {
+  max-width: var(--radix-dropdown-menu-content-available-width);
+  max-height: var(--radix-dropdown-menu-content-available-height);
+}
+:root:is([data-skin="endfield"], [data-skin="endfield-ii"]) :is(.settingsChoice, .settingsChoice .ui-menu-item) {
+  border-radius: 0;
+}
+.settingsChoice [data-font] {
+  min-width: 6em;
+  font: 500 15px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
 :root {
+  --font-tech: var(--font-sans);
+  --font-latin: var(--font-sans);
+  --font-display: var(--font-sans);
   color-scheme: light;
   --composer-bg: #fafaf8;
   --composer-border: #bdbdbc;
@@ -48,6 +80,3 @@
 }
 
 :is([data-slot="beui-popover"], [data-slot="sidebar-content"], [data-composer], .threadHead) { font-size: 1rem; line-height: 1.5; }
-.messages, [data-composer] {
-  font-family: "Geist Variable", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
-}

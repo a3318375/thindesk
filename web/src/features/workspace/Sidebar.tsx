@@ -1,5 +1,11 @@
 import {
   Archive,
+  Bot,
+  ArrowUpToLine,
+  ArrowUp,
+  ArrowDown,
+  ArrowDownToLine,
+  ListRestart,
   Copy,
   FilePlus2,
   FileText,
@@ -23,11 +29,12 @@ import {
 } from "@thindesk/ui";
 import {
   messageCountOf,
-  PERSONAL_SESSION_ID,
+  isPersonal,
   workspaceName,
   type Desk,
   type Session,
 } from "../../../../shared/workspace";
+import { moveWithin, orderedSessions, type Move } from "../../../../shared/sidebar-order";
 import { Button, Input } from "../../components/ui";
 import { SessionSourceIcon } from "../../components/SessionSourceIcon";
 import { useText } from "../../app/locale/text";
@@ -35,9 +42,17 @@ import { Fragment, useEffect, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Dialog, type MenuItem, type Popover } from "../../components/Overlay";
 
+const moves = [
+  ["top", "置顶", ArrowUpToLine],
+  ["up", "上移", ArrowUp],
+  ["down", "下移", ArrowDown],
+  ["bottom", "置底", ArrowDownToLine],
+] as const;
+
 type Props = {
   desk: Desk;
   active: string;
+  highlightNew: boolean;
   act: (op: Record<string, unknown>) => Promise<Desk>;
   collapsed: boolean;
   toggle: () => void;
@@ -100,27 +115,20 @@ export function Sidebar(p: Props) {
     document.addEventListener("thindesk-search", show);
     return () => document.removeEventListener("thindesk-search", show);
   }, [p.collapsed, p.toggle]);
-  const activeWorkspace = p.desk.sessions.find(
-    (session) => session.id === p.active,
-  )?.workspace;
+  const activeSession = p.desk.sessions.find(s => s.id === p.active);
+  const assistant = activeSession && isPersonal(activeSession);
+  const activeWorkspace = assistant ? undefined : activeSession?.workspace;
   useEffect(() => {
     if (activeWorkspace)
       setExpansion((previous) => ({ ...previous, [activeWorkspace]: true }));
   }, [p.active, activeWorkspace]);
-  const ranks = new Map(order.map((id, index) => [id, index]));
-  const sessions = p.desk.sessions
-    .filter(
-      (session) =>
-        session.id !== PERSONAL_SESSION_ID &&
-        !session.archived &&
-        session.title.toLowerCase().includes(term.toLowerCase()),
-    )
-    .sort((a, b) =>
-      sort === "最近更新"
-        ? (b.updatedAt || 0) - (a.updatedAt || 0)
-        : (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity),
-    );
-  const recent = sessions.filter((session) => messageCountOf(session));
+  const sessions = p.desk.sessions.filter(
+    (s) => !isPersonal(s) && !s.archived,
+  );
+  const recent = orderedSessions(
+    sessions.filter((s) => messageCountOf(s) && s.title.toLowerCase().includes(term.toLowerCase())),
+    sort === "手动排序" ? order : undefined,
+  );
   function sessionActions(session: Session) {
     return [
       {
@@ -142,6 +150,17 @@ export function Sidebar(p: Props) {
         },
       },
       {
+        label: "移入个人助手",
+        icon: Bot,
+        action: () => {
+          void p.act({ action: "move-personal", session: session.id, personal: true })
+            .then(desk => {
+              const moved = desk.sessions.find(s => s.id === session.id);
+              if (moved) p.select(moved);
+            }).catch(e => setError(String(e)));
+        },
+      },
+      {
         label: "删除会话",
         icon: Trash2,
         action: () => {
@@ -149,15 +168,6 @@ export function Sidebar(p: Props) {
             .act({ action: "delete-session", session: session.id })
             .then(() => p.deleted(session.id))
             .catch((error) => setError(String(error)));
-        },
-      },
-      {
-        label: "归档",
-        icon: Archive,
-        action: () => {
-          void p
-            .act({ action: "archive", session: session.id })
-            .catch((e) => setError(String(e)));
         },
       },
     ];
@@ -174,7 +184,7 @@ export function Sidebar(p: Props) {
         })),
       },
       {
-        label: "聊天排序方式",
+        label: "最近会话排序",
         icon: "view-manual-order",
         children: ["最近更新", "手动排序"].map((label) => ({
           label,
@@ -200,14 +210,31 @@ export function Sidebar(p: Props) {
     </button>
   );
   const byId = new Map(sessions.map((session) => [session.id, session]));
-  function reorderBefore(from: string, target: string) {
-    if (from === target || !byId.has(from) || !byId.has(target)) return;
-    const ids = sessions
-      .map((session) => session.id)
-      .filter((id) => id !== from);
-    ids.splice(ids.indexOf(target), 0, from);
-    setOrder(ids);
-    localStorage.setItem("session-order", JSON.stringify(ids));
+  function reorder(inRecent: boolean, id: string, move: Move, target?: string) {
+    if (term) return;
+    if (inRecent) {
+      const ids = moveWithin(recent.map(s => s.id), id, move, target);
+      if (!ids) return;
+      // Keep the slots of hidden chats when editing a saved recent list.
+      let next = ids;
+      if (sort === "手动排序" && p.desk.archivedWorkspaces?.length) {
+        const visible = new Set(ids);
+        const previous = new Set(order);
+        const slots = [...ids.filter(key => !previous.has(key)), ...previous];
+        let i = 0;
+        next = slots.map(key => visible.has(key) ? ids[i++] : key);
+      }
+      setOrder(next);
+      setSort("手动排序");
+      localStorage.setItem("session-order", JSON.stringify(next));
+      return;
+    }
+    const session = byId.get(id);
+    if (session && target && byId.get(target)?.workspace !== session.workspace) return;
+    const op = session
+      ? { action: "reorder-session", path: session.workspace, session: id }
+      : { action: "reorder-workspace", path: id };
+    void p.act({ ...op, move, target }).catch(e => setError(String(e)));
   }
   const resource = (session: Session): SidebarResource => ({
     id: session.id,
@@ -224,12 +251,12 @@ export function Sidebar(p: Props) {
     if (members) members.push(session);
     else buckets.set(session.workspace, [session]);
   }
-  const sample = p.desk.sessions.find(
+  const sample = sessions.find(
     (session) => session.sampleUsage,
   )?.workspace;
   const projects = p.desk.workspaces.map((path): SidebarResource => {
-    const members = buckets.get(path) || [];
-    const rows = members.filter((session) => messageCountOf(session));
+    const rows = orderedSessions(buckets.get(path) || [], p.desk.workspaceSessionOrder?.[path]);
+    buckets.set(path, rows);
     const required = rows
       .slice(0, 50)
       .reduce(
@@ -241,10 +268,7 @@ export function Sidebar(p: Props) {
       );
     const limit = Math.max(required, limits[path] || 0);
     const remaining = Math.max(0, rows.length - limit);
-    const children = [
-      ...members.filter((s) => !messageCountOf(s)),
-      ...rows.slice(0, limit),
-    ].map(resource);
+    const children = rows.slice(0, limit).map(resource);
     if (rows.length > required) {
       const id = "page:" + path;
       pageActions.set(id, () =>
@@ -283,8 +307,12 @@ export function Sidebar(p: Props) {
   function renderMenu(
     item: SidebarResource,
     { close }: SidebarResourceMenuControls,
+    inRecent: boolean,
   ) {
     const session = byId.get(item.id);
+    const rows = inRecent ? recent : session && buckets.get(session.workspace);
+    const first = rows ? rows[0]?.id : p.desk.workspaces[0];
+    const last = rows ? rows.at(-1)?.id : p.desk.workspaces.at(-1);
     const actions = session
       ? sessionActions(session)
       : [
@@ -292,6 +320,18 @@ export function Sidebar(p: Props) {
             label: "新建会话",
             icon: FilePlus2,
             action: () => p.newChat(item.id),
+          },
+          ...(p.desk.workspaceSessionOrder?.[item.id]?.length ? [{
+            label: "恢复按时间排序",
+            icon: ListRestart,
+            action: () => void p.act({ action: "reorder-session", path: item.id, move: "reset" })
+              .catch(e => setError(String(e))),
+          }] : []),
+          {
+            label: "归档项目",
+            icon: Archive,
+            action: () => void p.act({ action: "archive-workspace", path: item.id, archived: true })
+              .catch(e => setError(String(e))),
           },
           {
             label: "删除",
@@ -302,29 +342,52 @@ export function Sidebar(p: Props) {
                 .catch((e) => setError(String(e))),
           },
         ];
-    return actions.map((action) => (
-      <Fragment key={action.label}>
-        {action.icon === Trash2 && (
-          <div aria-hidden="true" className="my-1 h-px bg-border" />
-        )}
-        <ResourceMenuAction
-          icon={action.icon}
-          onSelect={() => {
-            close();
-            action.action();
-          }}
-        >
-          {tr(action.label)}
-        </ResourceMenuAction>
-      </Fragment>
-    ));
+    return <>
+      {!term && first !== last && (
+        <div className="sidebarMoves">
+          {moves.map(([move, label, Glyph]) => (
+            <button
+              key={move}
+              type="button"
+              title={tr(label)}
+              disabled={item.id === (move === "top" || move === "up" ? first : last)}
+              onClick={() => {
+                close();
+                reorder(inRecent, item.id, move);
+              }}
+            >
+              <Glyph size={15} />
+              <span>{tr(label)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {actions.map((action) => (
+        <Fragment key={action.label}>
+          {action.icon === Trash2 && (
+            <div aria-hidden="true" className="my-1 h-px bg-border" />
+          )}
+          <ResourceMenuAction
+            icon={action.icon}
+            onSelect={() => {
+              close();
+              action.action();
+            }}
+          >
+            {tr(action.label)}
+          </ResourceMenuAction>
+        </Fragment>
+      ))}
+    </>;
   }
-  const treeProps = {
+  const treeProps = (inRecent: boolean) => ({
     fixedStructure: true,
     activeId: p.active,
     onActiveChange: selectResource,
-    renderMenu,
-    onReorderBefore: sort === "手动排序" ? reorderBefore : undefined,
+    renderMenu: (item: SidebarResource, controls: SidebarResourceMenuControls) =>
+      renderMenu(item, controls, inRecent),
+    onReorder: term ? undefined : (id: string, target: string, position: "before" | "after") =>
+      reorder(inRecent, id, position, target),
     renderIcon: (item: SidebarResource) => {
       if (item.hideMenu) return <Icon name="down" size={14} />;
       if (item.kind !== "file") return undefined;
@@ -335,10 +398,10 @@ export function Sidebar(p: Props) {
         <FileText className="size-4" data-channel="web" />
       );
     },
-  };
+  });
   function groupLabel(key: string, title: string, actions?: React.ReactNode) {
     return (
-      <AnimatedSidebarGroupLabel className="mb-1 flex h-8 shrink-0 items-start gap-1 px-2 text-xs font-medium normal-case tracking-normal">
+      <AnimatedSidebarGroupLabel data-section={key} className="mb-1 flex h-8 shrink-0 items-start gap-1 px-2 text-xs font-medium normal-case tracking-normal">
         <button
           type="button"
           className="flex flex-1 items-start self-stretch rounded-sm bg-transparent p-0 text-left hover:text-foreground focus-visible:-outline-offset-2"
@@ -366,7 +429,8 @@ export function Sidebar(p: Props) {
               <AnimatedSidebarMenu className="m-0 gap-1 p-0">
                 <AnimatedSidebarMenuItem>
                   <AnimatedSidebarMenuButton
-                    className="font-normal"
+                    className="newChatLink font-normal"
+                    isActive={p.highlightNew}
                     icon={<MessageSquarePlus className="size-4" />}
                     onSelect={() => p.newChat()}
                     aria-label={tr("新建会话")}
@@ -378,7 +442,7 @@ export function Sidebar(p: Props) {
                   <AnimatedSidebarMenuButton
                     className="font-normal"
                     icon={<Icon name="mode" size={16} />}
-                    isActive={p.active === PERSONAL_SESSION_ID}
+                    isActive={assistant}
                     onSelect={p.personal}
                   >
                     {tr("个人助手")}
@@ -428,7 +492,7 @@ export function Sidebar(p: Props) {
                 sections.projects !== false && (
                   <section className="projectList" aria-label="项目列表">
                     <AISidebar
-                      {...treeProps}
+                      {...treeProps(false)}
                       ariaLabel="项目会话"
                       items={projects}
                       expanded={expanded}
@@ -448,7 +512,7 @@ export function Sidebar(p: Props) {
                 {sections.recent !== false && (
                   <>
                     <AISidebar
-                      {...treeProps}
+                      {...treeProps(true)}
                       ariaLabel="最近会话列表"
                       items={recent.slice(0, recentLimit).map(resource)}
                     />

@@ -6,7 +6,7 @@ import { cn } from "../utils";
 
 const labels: Record<string, string> = {
   off: "关闭", none: "无", minimal: "最低", low: "低", medium: "中",
-  high: "高", xhigh: "极高", max: "最大", ultra: "超高",
+  high: "高", xhigh: "极高", max: "最大", ultra: "超高", persistent: "持续",
 };
 export const effortLabel = (key: string) => labels[key] || key;
 
@@ -45,6 +45,7 @@ export function ReasoningEffort({ levels, selectedKey, spent, onSelect, onReset 
           <Dropdown.RadioItem
             key={level}
             value={level}
+            title={level === "persistent" ? "持续推理：围绕同一任务反复尝试并验证结果" : undefined}
             onSelect={event => event.preventDefault()}
             className="min-w-0 flex-1 cursor-pointer whitespace-nowrap rounded-full px-0 py-1 text-center text-xs font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-foreground/30 data-[state=checked]:bg-background data-[state=checked]:text-foreground motion-reduce:transition-none"
           >

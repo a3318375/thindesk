@@ -59,6 +59,7 @@ export function RunLog({ entries, message, open, onOpen, live }: {
   const [detail, setDetail] = useState<string>();
   const [following, setFollowing] = useState(true);
   const view = useRef<HTMLDivElement>(null);
+  const detailRow = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const id = useId();
   useEffect(() => {
@@ -88,7 +89,18 @@ export function RunLog({ entries, message, open, onOpen, live }: {
   const last = visible.at(-1)?.entry.id;
   useLayoutEffect(() => {
     if (live && following && !detail && view.current) view.current.scrollTop = view.current.scrollHeight;
-  }, [last, following, live, detail]);
+  }, [last, following, live, detail, open]);
+
+  useLayoutEffect(() => {
+    const viewport = view.current;
+    const row = detailRow.current;
+    if (!detail || !viewport || !row) return;
+    // Opening a preview row also inserts the earlier history above it.
+    const bounds = viewport.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) viewport.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) viewport.scrollTop += Math.min(item.top - bounds.top, item.bottom - bounds.bottom);
+  }, [detail]);
 
   return <section className="runLog" aria-label="执行日志" onKeyDown={event => {
     if (event.key === "/" && event.target !== search.current) { event.preventDefault(); search.current?.focus(); }
@@ -99,7 +111,7 @@ export function RunLog({ entries, message, open, onOpen, live }: {
       <label className="logSearch"><Search size={14} /><input ref={search} type="search" aria-label="搜索执行日志" placeholder="搜索日志" value={query}
         onChange={event => { setQuery(event.target.value); onOpen(); }} /><kbd>/</kbd></label>
       <div className="logFilters" role="group" aria-label="按状态筛选">
-        {(Object.keys(filters) as Level[]).map(key => <button key={key} type="button" data-level={key}
+        {(Object.keys(filters) as Level[]).map(key => <button key={key} type="button" data-level={key} data-count={counts[key]}
           aria-pressed={level === key} onClick={() => { setLevel(level === key ? null : key); onOpen(); }}>
           {filters[key]} <span>{counts[key]}</span></button>)}
       </div>
@@ -111,7 +123,7 @@ export function RunLog({ entries, message, open, onOpen, live }: {
           const expanded = detail === entry.id;
           const isDiff = entry.toolType === "diff";
           const detailId = id + "-" + entry.id;
-          return <div key={entry.id} role="listitem" data-status={state === "running" ? "active" : state}
+          return <div key={entry.id} ref={expanded && !isDiff ? detailRow : undefined} role="listitem" data-status={state === "running" ? "active" : state}
             className={entry.kind === "reasoning" ? "activityReasoning" : undefined}>
             <button type="button" className="logRow" data-level={state} aria-expanded={expanded}
               aria-haspopup={isDiff ? "dialog" : undefined} aria-controls={expanded && !isDiff ? detailId : undefined}
