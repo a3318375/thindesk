@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ImageGeneration } from "@thindesk/ui";
+import { ImageGeneration } from "@yoyodesk/ui";
 import type { Components } from "react-markdown";
 import type { ElementContent } from "hast";
 import { AttachmentViewer, type Photo } from "./AttachmentViewer";

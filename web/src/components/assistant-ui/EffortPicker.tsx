@@ -1,7 +1,7 @@
 import { Brain } from "lucide-react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useEffect, useState } from "react";
-import { MotionButton } from "@thindesk/ui";
+import { MotionButton } from "@yoyodesk/ui";
 import { ReasoningEffort, effortLabel } from "./elements/reasoning-effort";
 import { useComposerOptions } from "../../features/conversation/AssistantProvider";
 export function EffortPicker({ spent }: { spent?: number }) {

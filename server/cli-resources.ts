@@ -15,7 +15,7 @@ function updateNativeJson(file: string, change: (value: any) => void) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("CLI 配置格式无效，未做修改");
   change(value);
   mkdirSync(dirname(file), { recursive: true });
-  const temp = file + ".thindesk-" + randomUUID();
+  const temp = file + ".yoyodesk-" + randomUUID();
   writeFileSync(temp, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
   renameSync(temp, file);
 }

@@ -4,7 +4,7 @@ import {
   ChatAppHeader,
   MotionButton,
   type MessageScrollerControls,
-} from "@thindesk/ui";
+} from "@yoyodesk/ui";
 import { isPersonal } from "../../../../shared/workspace";
 import { BracketTitle, RegistrationStrip } from "@endfield-ui/react";
 import { useSkin } from "../../app/skin";

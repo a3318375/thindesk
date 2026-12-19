@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Hairline UI · https://hairlineui.com/ui/log-stream
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ChevronDown, ChevronRight, Search } from "lucide-react";
-import { TodoList } from "@thindesk/ui";
+import { TodoList } from "@yoyodesk/ui";
 import { activityStepLabel, commandSteps, recentToolSteps } from "./activityPreview";
 import { DiffDrawer } from "./DiffDrawer";
 import { MessageMarkdown } from "./MessageMarkdown";

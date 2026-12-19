@@ -1,9 +1,10 @@
+import { deskEnv } from "./environment.ts";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { agents } from "./agents.ts";
 export function cliBinary(agent: string) {
-  const binary = agent === "pi" ? process.env.THINDESK_PI || agents.find(a => a.name === "Pi CLI")?.executable
-    : process.env.THINDESK_CODEX || agents.find(a => a.name === "Codex CLI")?.executable;
+  const binary = agent === "pi" ? deskEnv("PI") || agents.find(a => a.name === "Pi CLI")?.executable
+    : deskEnv("CODEX") || agents.find(a => a.name === "Codex CLI")?.executable;
   if (!binary) throw Error("未找到对应 CLI");
   return binary;
 }
@@ -50,6 +51,6 @@ export function cliRpc(agent: string, cwd: string, method: string, params: objec
       }
     });
     if (agent === "pi") request();
-    else send({ id: 0, method: "initialize", params: { clientInfo: { name: "thindesk-settings", version: "1" } } });
+    else send({ id: 0, method: "initialize", params: { clientInfo: { name: "yoyodesk-settings", version: "1" } } });
   });
 }

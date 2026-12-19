@@ -4,7 +4,7 @@ import type { Desk, Session } from "../../shared/workspace.ts";
 // All measurements belong to the scripted conversations below.
 const projects = [
   {
-    name: "示例 · ThinDesk",
+    name: "示例 · YoyoDesk",
     topics: [
       [
         "复核微信按钮的悬停状态",
@@ -170,7 +170,7 @@ function addChannelExample(desk: Desk, now: number) {
           createdAt: now,
           reasoning:
             "消息来源：QQ。  \n会话标题：确认是否为 Codex。\n\n工作区记录：侧栏使用渠道图标，页头保留 QQ 前缀。  \n展示内容：链接、行内命令和用量均可在当前回答中查看。\n\n工具调用：无。",
-          text: "这里是 ThinDesk 的 **QQ 渠道示例会话**。可以在 [ThinDesk 工作台](/) 查看项目，点开上方的工作步骤查看这次示例的分析记录。\n\nCodex CLI 是服务器上的独立程序。它的默认配置目录是 `~/.codex`，版本可以在「设置 → Agent 设置」中查看。",
+          text: "这里是 YoyoDesk 的 **QQ 渠道示例会话**。可以在 [YoyoDesk 工作台](/) 查看项目，点开上方的工作步骤查看这次示例的分析记录。\n\nCodex CLI 是服务器上的独立程序。它的默认配置目录是 `~/.codex`，版本可以在「设置 → Agent 设置」中查看。",
         },
       ],
       sampleUsage: {

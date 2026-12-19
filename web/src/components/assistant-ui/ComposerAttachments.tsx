@@ -1,5 +1,5 @@
 import { AttachmentViewer } from "../../features/conversation/AttachmentViewer";
-import { ImageViewerThumbnail } from "@thindesk/ui";
+import { ImageViewerThumbnail } from "@yoyodesk/ui";
 import {
   AttachmentPrimitive,
   ComposerPrimitive,

@@ -96,7 +96,7 @@
     transform: rotate(180deg);
   }
   & [data-slot="sidebar-content"] nav::before {
-    content: "THINDESK" / "";
+    content: "YOYODESK" / "";
     display: flex;
     align-items: center;
     height: var(--head-height);
@@ -116,8 +116,8 @@
     background: currentColor;
     width: 27px;
     height: 23px;
-    transform: skew(-20deg);
-    clip-path: polygon(0 0,100% 0,100% 24%,0 24%,0 0,33% 0,33% 36%,100% 36%,100% 61%,69% 61%,69% 36%,59% 36%,59% 100%,33% 100%,33% 0);
+    transform: skew(-12deg);
+    clip-path: polygon(0 0, 30% 0, 50% 33%, 70% 0, 100% 0, 63% 58%, 63% 100%, 37% 100%, 37% 58%);
   }
   & [data-slot="sidebar-content"] nav { position: relative; }
   & [data-slot="sidebar-content"] .bg-gradient-to-t { display: none; }

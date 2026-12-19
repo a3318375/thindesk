@@ -1,3 +1,4 @@
+import { deskEnv } from "./environment.ts";
 import { piInteraction } from "./interactions.ts";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
@@ -12,7 +13,7 @@ import { steerProgress, type AgentTurnOptions, type AgentControl, type SteerCall
 
 export function runPi(o: AgentTurnOptions) {
   const binary =
-    process.env.THINDESK_PI ||
+    deskEnv("PI") ||
     agents.find((agent) => agent.name === "Pi CLI")?.executable;
   if (!binary) throw Error("服务器未找到 Pi CLI");
   if (o.permission === "工作区内修改")
@@ -95,7 +96,7 @@ export function runPi(o: AgentTurnOptions) {
           mimeType: type,
         });
       else {
-        temp ||= mkdtempSync(join(tmpdir(), "thindesk-pi-"));
+        temp ||= mkdtempSync(join(tmpdir(), "yoyodesk-pi-"));
         const path = join(
           temp,
           index + "-" + basename(file.name).replaceAll("\0", "_"),
@@ -349,7 +350,7 @@ export function runPi(o: AgentTurnOptions) {
         const mime: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
         if (mime[extension]) images.push({ type: "image", data: file.bytes.toString("base64"), mimeType: mime[extension] });
         else {
-          temp ||= mkdtempSync(join(tmpdir(), "thindesk-pi-"));
+          temp ||= mkdtempSync(join(tmpdir(), "yoyodesk-pi-"));
           const path = join(temp, `${id}-${index}-` + basename(file.name).replaceAll("\0", "_"));
           writeFileSync(path, file.bytes, { mode: 0o600 });
           message += "\n附件 " + file.name + " 的本地路径：" + path;

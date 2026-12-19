@@ -1017,7 +1017,7 @@ export function AISidebar({
             onDragStart={(event, id) => {
               setDraggingId(id);
               event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData(fixedStructure ? "application/x-thindesk-session" : "text/plain", id);
+              event.dataTransfer.setData(fixedStructure ? "application/x-yoyodesk-session" : "text/plain", id);
             }}
             onDragEnd={() => {
               setDraggingId(null);
@@ -1054,7 +1054,7 @@ export function AISidebar({
               event.preventDefault();
               event.stopPropagation();
               if (fixedStructure && (dropTarget?.id !== row.item.id ||
-                  event.dataTransfer.getData("application/x-thindesk-session") !== draggingId)) return;
+                  event.dataTransfer.getData("application/x-yoyodesk-session") !== draggingId)) return;
               if (draggingId && dropTarget) {
                 void performMove({
                   itemId: draggingId,

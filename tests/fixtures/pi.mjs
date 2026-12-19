@@ -4,8 +4,8 @@ import {join} from "node:path";
 import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
 if (args[0] === "auth") {
-  if (!process.env.THINDESK_FIXTURE_GO_KEY) process.exit(1);
-  console.log(process.env.THINDESK_FIXTURE_GO_KEY);
+  if (!process.env.YOYODESK_FIXTURE_GO_KEY) process.exit(1);
+  console.log(process.env.YOYODESK_FIXTURE_GO_KEY);
   process.exit(0);
 }
 if (args.includes("--list-models")) {
@@ -13,7 +13,7 @@ if (args.includes("--list-models")) {
   console.log("opencode-go kimi-k3 100K 10K yes yes\nopencode-go qwen3-embedding-8b 32K 0 no no");
   process.exit(0);
 }
-const home=process.env.PI_CODING_AGENT_DIR||process.env.THINDESK_DATA;
+const home=process.env.PI_CODING_AGENT_DIR||process.env.YOYODESK_DATA;
 const file=home&&join(home,"mcp.json");
 const config=()=>{try{return JSON.parse(readFileSync(file,"utf8"));}catch{return {mcpServers:{}};}};
 if(args[0]==="mcp"){

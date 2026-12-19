@@ -9,7 +9,7 @@ import {
   MessageBubbleContent,
   StreamingResponse,
   type StreamingResponseFeedback,
-} from "@thindesk/ui";
+} from "@yoyodesk/ui";
 import { Clock, UserBubble } from "./UserBubble";
 import { Portrait, portraitOf } from "../personal/Portrait";
 import { User } from "lucide-react";

@@ -1,4 +1,4 @@
-import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton } from "@thindesk/ui";
+import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton } from "@yoyodesk/ui";
 import { isRunReply, type Session } from "../../../../shared/workspace";
 import { Icon } from "../../components/Icon";
 import { compact, tokensOf, turnOutputRate, turnsOf } from "../usage";

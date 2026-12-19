@@ -19,7 +19,7 @@ test('Telegram 真实 Bot API 适配在本地服务收图、确认游标并发�
  const calls=[],incoming=[],cursors=[],abort=new AbortController();
  const http=await fixture((req,res,body)=>{
   calls.push({url:req.url,body});
-  if(req.url.endsWith('/getMe'))return json(res,{ok:true,result:{id:77,username:'ThinDeskTest'}});
+  if(req.url.endsWith('/getMe'))return json(res,{ok:true,result:{id:77,username:'YoyoDeskTest'}});
   if(req.url.endsWith('/getUpdates'))return json(res,{ok:true,result:[{update_id:9,message:{message_id:8,date:1,chat:{id:10,type:'private'},from:{id:11,first_name:'测试'},caption:'查看图片',photo:[{file_id:'image'}]}}]});
   if(req.url.endsWith('/getFile'))return json(res,{ok:true,result:{file_path:'photos/test.png'}});
   if(req.url.includes('/file/'))return res.end(Buffer.from('LOCAL_IMAGE'));
@@ -49,7 +49,7 @@ test('微信真实 iLink 适配在本地解密附件、保存游标，并用原�
   await adapter.start(abort.signal);assert.equal(received[0].files[0].bytes.toString(),'WECHAT_IMAGE');assert.deepEqual(cursors,['next-cursor']);
   const sender=new WeixinAdapter(config('微信',base),{state(){},cursor(){},async receive(){}},'');
   await sender.send(outbound(received[0].context));sender.close();
-  assert.equal(sent[0].body.msg.context_token,'REPLY_CONTEXT');assert.equal(sent[0].body.msg.client_id,'thindesk-stable-id');assert.equal(sent[0].body.msg.item_list[0].text_item.text,'网页同步答案');assert.equal(sent[0].auth,'Bearer LOCAL_TOKEN');
+  assert.equal(sent[0].body.msg.context_token,'REPLY_CONTEXT');assert.equal(sent[0].body.msg.client_id,'yoyodesk-stable-id');assert.equal(sent[0].body.msg.item_list[0].text_item.text,'网页同步答案');assert.equal(sent[0].auth,'Bearer LOCAL_TOKEN');
   assert.throws(()=>weixinMediaKey({media:{aes_key:'bad'}}));
  }finally{abort.abort();adapter.close();await http.close();}
 });

@@ -8,7 +8,8 @@ import { projectImagePath } from "../shared/image-path.ts";
 import { imageExtension, insideDirectory, openImage } from "./project-image.ts";
 
 function replyImageRoots() {
-  return [join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "thindesk", "visual"), tmpdir()];
+  const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  return [join(state, "yoyodesk", "visual"), join(state, "thindesk", "visual"), tmpdir()];
 }
 
 export function replyImageRoot(workspace: string, path: string) {

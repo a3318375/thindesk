@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 // Keep layout assertions and reference captures on the same Chinese font stack.
 const referenceFonts = join(
   homedir(),
-  ".local/state/thindesk/visual-fonts/fonts.conf",
+  ".local/state/yoyodesk/visual-fonts/fonts.conf",
 );
 export const usesReferenceFonts =
   existsSync(referenceFonts) &&

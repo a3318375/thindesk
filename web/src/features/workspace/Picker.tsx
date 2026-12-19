@@ -36,7 +36,7 @@ export function Picker({
             autoFocus
             required
             maxLength={120}
-            placeholder="例如：ThinDesk"
+            placeholder="例如：YoyoDesk"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

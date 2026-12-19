@@ -15,11 +15,11 @@ import { review } from "../fixtures/conversation.mjs";
 let browser, server, root, stateHome, url;
 const goCatalog = [{ id: "deepseek-v4.1-flash", type: "chat" }, { id: "qwen3-embedding-8b", type: "embedding" }];
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), "thindesk-e2e-"));
-  stateHome = await mkdtemp(join(tmpdir(), "thindesk-xdg-state-"));
+  root = await mkdtemp(join(tmpdir(), "yoyodesk-e2e-"));
+  stateHome = await mkdtemp(join(tmpdir(), "yoyodesk-xdg-state-"));
   await writeFile(join(root, "go-models.json"), JSON.stringify(goCatalog));
   server = spawn(process.execPath, ["--import", "./tests/fixtures/go-fetch.mjs", "server/index.ts"], {
-    env: { ...process.env, TMPDIR: root, XDG_STATE_HOME: stateHome, PORT: "0", HOST: "127.0.0.1", THINDESK_RUN_LAUNCHER: "process", CODEX_HOME: join(root,"codex-config"), PI_CODING_AGENT_DIR: join(root,"pi-config"), THINDESK_DATA: root, THINDESK_PERSONAL_DIR: join(root,"personal-assistant"), THINDESK_CODEX: resolve("tests/fixtures/codex.mjs"), THINDESK_PI: resolve("tests/fixtures/pi.mjs") },
+    env: { ...process.env, TMPDIR: root, XDG_STATE_HOME: stateHome, PORT: "0", HOST: "127.0.0.1", YOYODESK_RUN_LAUNCHER: "process", CODEX_HOME: join(root,"codex-config"), PI_CODING_AGENT_DIR: join(root,"pi-config"), YOYODESK_DATA: root, YOYODESK_PERSONAL_DIR: join(root,"personal-assistant"), YOYODESK_CODEX: resolve("tests/fixtures/codex.mjs"), YOYODESK_PI: resolve("tests/fixtures/pi.mjs") },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const [message] = await Promise.race([
@@ -200,7 +200,7 @@ test("终末地风格与明暗外观独立，保留草稿和会话，窄屏可�
   try {
     await page.goto(url);
     await button("选择项目").first().click();
-    await page.getByRole("menuitem", { name: "示例 · ThinDesk", exact: true }).click();
+    await page.getByRole("menuitem", { name: "示例 · YoyoDesk", exact: true }).click();
     const input = page.getByRole("textbox", { name: "消息", exact: true });
     await input.fill("切换风格时保留这份草稿");
     await button("设置").click();
@@ -308,7 +308,7 @@ test("终末地 II 切换保留草稿、输入法和追加队列，手机可切�
   try {
     await page.goto(url);
     await button("选择项目").first().click();
-    await page.getByRole("menuitem", { name: "示例 · ThinDesk", exact: true }).click();
+    await page.getByRole("menuitem", { name: "示例 · YoyoDesk", exact: true }).click();
     await input.fill("等待停止测试");
     await button("设置").click();
     await button("终末地 II").click();
@@ -441,7 +441,7 @@ test("项目示例展开五条、继续翻阅、打开旧会话、重新折叠�
     const p = await ctx.newPage();
     await p.goto(url);
     const project = p.getByRole("treeitem", {
-      name: "示例 · ThinDesk",
+      name: "示例 · YoyoDesk",
       exact: true,
     });
     await project.waitFor();
@@ -661,7 +661,7 @@ test("QQ 来源、统一活动折叠、指定轮次的上下文与分支", async
     assert.equal(await page.locator(".runSummary, .thoughtPreview, .analysisMarker").count(), 0);
     await summary.click();
     await page.locator(".activityReasoning").waitFor({ state: "hidden" });
-    await page.locator(".assistantMessage .markdown").getByText(/这里是 ThinDesk/).waitFor();
+    await page.locator(".assistantMessage .markdown").getByText(/这里是 YoyoDesk/).waitFor();
     await summary.click();
     await page.locator(".activityReasoning").waitFor();
     const turnUsage = page.locator(".turnUsage");
@@ -899,7 +899,7 @@ test("历史设计稿表格按行显示 beUI 图片卡、原图和说明，普�
   const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
   const absolute = join(project, filename);
   // Simulate a reply saved before the visual directory was archived.
-  const visual = join(stateHome, "thindesk", "visual", "历史记录");
+  const visual = join(stateHome, "yoyodesk", "visual", "历史记录");
   await mkdir(visual, { recursive: true });
   const screenshot = join(visual, "桌面 截图.png");
   const unlinked = join(visual, "其他截图.png");
@@ -982,7 +982,7 @@ test("历史设计稿表格按行显示 beUI 图片卡、原图和说明，普�
 
 for (const location of ["临时目录", "工作台截图目录"]) test(`运行结束时保存回复引用的${location}截图，首次打开时可读取原图`, async () => {
   const project = await mkdtemp(join(root, "report-project-"));
-  const directory = location === "工作台截图目录" ? join(stateHome, "thindesk/visual/run-log") : root;
+  const directory = location === "工作台截图目录" ? join(stateHome, "yoyodesk/visual/run-log") : root;
   await mkdir(directory, { recursive: true });
   const tempImage = join(directory, "worker-screen.png");
   const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
@@ -1862,10 +1862,10 @@ for (const agent of ["codex", "pi"]) test(`${agent} 活动动画、过程说明�
 });
 
 test("服务恢复将未完成活动标为中断，保留并暂停追加问题", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "thindesk-recovery-"));
+  const directory = await mkdtemp(join(tmpdir(), "yoyodesk-recovery-"));
   let child;
   const start = async () => {
-    child = spawn(process.execPath, ["server/index.ts"], { env: { ...process.env, PORT: "0", HOST: "127.0.0.1", THINDESK_DATA: directory, THINDESK_CODEX: resolve("tests/fixtures/codex.mjs"), THINDESK_PI: resolve("tests/fixtures/pi.mjs") }, stdio: ["ignore", "pipe", "inherit"] });
+    child = spawn(process.execPath, ["server/index.ts"], { env: { ...process.env, PORT: "0", HOST: "127.0.0.1", YOYODESK_DATA: directory, YOYODESK_CODEX: resolve("tests/fixtures/codex.mjs"), YOYODESK_PI: resolve("tests/fixtures/pi.mjs") }, stdio: ["ignore", "pipe", "inherit"] });
     const [data] = await once(child.stdout, "data"); return String(data).trim();
   };
   const stop = async () => { if (child?.exitCode === null) { const exited = once(child, "exit"); child.kill(); await exited; } };
@@ -1952,7 +1952,7 @@ test("新聊天同列居中，选择已有项目和项目内新聊天都不生�
     await page.getByRole("button", { name: "选择项目", exact: true }).first().click();
     const chooser = page.getByRole("menu");
     assert.equal(await chooser.getByRole("textbox").count(), 0);
-    await chooser.getByRole("menuitem", { name: "示例 · ThinDesk", exact: true }).click();
+    await chooser.getByRole("menuitem", { name: "示例 · YoyoDesk", exact: true }).click();
     await page.getByRole("textbox", { name: "消息", exact: true }).waitFor();
     for (const width of [3430, 1912, 1024, 390]) {
       await page.setViewportSize({ width, height: 922 });
@@ -1962,8 +1962,8 @@ test("新聊天同列居中，选择已有项目和项目内新聊天都不生�
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await page.setViewportSize({ width: 1912, height: 922 });
-    await page.locator(".projectList").getByRole("treeitem", { name: "示例 · ThinDesk", exact: true }).hover();
-    await page.getByRole("button", { name: "示例 · ThinDesk 的项目菜单" }).click();
+    await page.locator(".projectList").getByRole("treeitem", { name: "示例 · YoyoDesk", exact: true }).hover();
+    await page.getByRole("button", { name: "示例 · YoyoDesk 的项目菜单" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "新建会话", exact: true }).click();
     await page.reload(); await page.locator(".recentSessions").waitFor();
     const after = await (await ctx.request.get(url + "/api/desk")).json();
@@ -2587,7 +2587,7 @@ test("标题栏统计打开完整洞察，按模型计价、筛选与返回保�
     await detail.getByText("$0.0300", { exact: true }).waitFor();
     await detail.getByRole("button", { name: "关闭", exact: true }).click();
     await insights.evaluate(el => { el.scrollTop = 0; });
-    const visualDir = process.env.VISUAL_OUTPUT || join(homedir(), ".local/state/thindesk/visual");
+    const visualDir = process.env.VISUAL_OUTPUT || join(homedir(), ".local/state/yoyodesk/visual");
     await page.screenshot({ path: join(visualDir, "完整上下文洞察-桌面.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -2734,7 +2734,7 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
     const originalUrl = page.url();
     await page.getByRole("link", { name: "接手入口", exact: true }).click();
     let drawer = page.getByRole("dialog");
-    await drawer.getByRole("heading", { name: "ThinDesk 项目开发守则", exact: false }).waitFor();
+    await drawer.getByRole("heading", { name: "YoyoDesk 项目开发守则", exact: false }).waitFor();
     await drawer.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     let bounds = await drawer.boundingBox();
     assert.ok(bounds.x > 500 && Math.abs(bounds.x + bounds.width - 1400) < 2);
@@ -2745,7 +2745,7 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
     await drawer.getByRole("heading", { name: "架构与代码地图", exact: true }).waitFor();
     assert.equal(await page.getByRole("dialog").count(), 1);
     await drawer.getByRole("button", { name: "返回上一份文档" }).click();
-    await drawer.getByRole("heading", { name: "ThinDesk", exact: true }).waitFor();
+    await drawer.getByRole("heading", { name: "YoyoDesk", exact: true }).waitFor();
     await drawer.getByRole("button", { name: "关闭文件预览" }).click();
     await page.getByRole("link", { name: "代码位置", exact: true }).click();
     await drawer.getByText(/第 119 行/).waitFor();
@@ -2769,7 +2769,7 @@ test("消息文件链接右侧抽屉阅读，文档相对导航、错误和手�
     assert.equal(await input.inputValue(), "保留我的草稿");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("link", { name: "接手入口", exact: true }).click();
-    await drawer.getByRole("heading", { name: "ThinDesk 项目开发守则", exact: false }).waitFor();
+    await drawer.getByRole("heading", { name: "YoyoDesk 项目开发守则", exact: false }).waitFor();
     await drawer.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     bounds = await drawer.boundingBox();
     assert.ok(Math.abs(bounds.x) < 2 && bounds.width <= 390);
@@ -2902,7 +2902,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生提问刷新可恢复�
           await request.getByRole("textbox", { name: "输入项目名称" }).waitFor();
           await request.getByRole("button", { name: "上一题" }).click();
           await request.getByRole("button", { name: "下一题" }).click();
-          await request.getByRole("textbox", { name: "输入项目名称" }).fill("ThinDesk\n工作台");
+          await request.getByRole("textbox", { name: "输入项目名称" }).fill("YoyoDesk\n工作台");
         }
         await request.getByRole("button", { name: "提交回答" }).click();
       } else {
@@ -2931,7 +2931,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} 原生提问刷新可恢复�
       }
       if (approved === null) {
         assert.match(reply.text, /SQLite/);
-        if (agent === "codex") assert.equal(reply.requests[0].answers.name, "ThinDesk\n工作台");
+        if (agent === "codex") assert.equal(reply.requests[0].answers.name, "YoyoDesk\n工作台");
       }
       else assert.ok(reply.text.includes(agent === "codex" ? (approved ? 'accept' : 'decline') : '"confirmed":' + approved));
       const stale = await ctx.request.post(url + "/api/desk", { headers: { Origin: url }, data: { action: "respond", session: session.id, message: reply.id, request: reply.requests[0].id, approved: true } });
@@ -2989,7 +2989,7 @@ test("模型思考档位按原生能力切换，选择真正传给运行器，�
 });
 
 for (const agent of ["codex", "pi"]) test(`${agent} Web 服务重启重新接管待回答任务，不重复运行且可停止`, async () => {
-  const directory = await mkdtemp(join(tmpdir(), "thindesk-durable-"));
+  const directory = await mkdtemp(join(tmpdir(), "yoyodesk-durable-"));
   const preload = join(directory, "hold-worker.mjs");
   const release = join(directory, "worker-ready");
   await writeFile(preload, `import { existsSync } from "node:fs";
@@ -3000,7 +3000,7 @@ for (const agent of ["codex", "pi"]) test(`${agent} Web 服务重启重新接管
     }`);
   let child, runId;
   async function start() {
-    child = spawn(process.execPath, ["server/index.ts"], { env: { ...process.env, NODE_OPTIONS: "--import=" + preload, PORT: "0", HOST: "127.0.0.1", THINDESK_RUN_LAUNCHER: "process", THINDESK_DATA: directory, THINDESK_CODEX: resolve("tests/fixtures/codex.mjs"), THINDESK_PI: resolve("tests/fixtures/pi.mjs") }, stdio: ["ignore", "pipe", "inherit"] });
+    child = spawn(process.execPath, ["server/index.ts"], { env: { ...process.env, NODE_OPTIONS: "--import=" + preload, PORT: "0", HOST: "127.0.0.1", YOYODESK_RUN_LAUNCHER: "process", YOYODESK_DATA: directory, YOYODESK_CODEX: resolve("tests/fixtures/codex.mjs"), YOYODESK_PI: resolve("tests/fixtures/pi.mjs") }, stdio: ["ignore", "pipe", "inherit"] });
     const [data] = await once(child.stdout, "data"); return String(data).trim();
   }
   async function stop() { if (child?.exitCode === null) { const ended=once(child,"exit");child.kill();await ended; } }

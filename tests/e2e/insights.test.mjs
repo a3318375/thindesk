@@ -65,7 +65,7 @@ test("原生累计事件去重，按记录日期差分，不纳入超过快照�
   assert.deepEqual([...days].map(([date, value]) => [date, value.totalTokens]), [["2026-11-18", 1000], ["2026-11-19", 1000]]);
 });
 test("流式读取旧 Codex 日志补回每日用量，跳过正文、重复与未写完的记录", async () => {
-  const root = await mkdtemp(join(tmpdir(), "thindesk-native-usage-"));
+  const root = await mkdtemp(join(tmpdir(), "yoyodesk-native-usage-"));
   try {
     const event = (timestamp, total) => JSON.stringify({ type: "event_msg", timestamp, payload: { type: "token_count", info: { total_token_usage: { input_tokens: total - 100, output_tokens: 100, cached_input_tokens: 50, reasoning_output_tokens: 20, total_tokens: total } } } });
     await writeFile(join(root, "rollout-example-thread.jsonl"), [

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { TerminalBlock } from "../../components/assistant-ui/elements/terminal-block";
 import { copyText } from "../../components/clipboard";
-import { FileDiff, type FileDiffLine } from "@thindesk/ui";
+import { FileDiff, type FileDiffLine } from "@yoyodesk/ui";
 import { CodeBlock } from "../../components/assistant-ui/CodeBlock";
 import { Button } from "../../components/ui";
 import { messageRequest } from "../../api/desk";

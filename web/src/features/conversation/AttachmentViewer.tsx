@@ -8,7 +8,7 @@ import {
   ImageViewerCounter,
   ImageViewerClose,
   useImageViewer,
-} from "@thindesk/ui";
+} from "@yoyodesk/ui";
 
 export type Photo = { id: string; src: string; alt: string; filename?: string };
 const labels = {

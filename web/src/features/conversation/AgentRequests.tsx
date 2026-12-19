@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ApprovalCard, ToolApproval, ToolApprovalCode } from "@thindesk/ui";
+import { ApprovalCard, ToolApproval, ToolApprovalCode } from "@yoyodesk/ui";
 import { deskRequest } from "../../api/desk";
 import type { Message } from "../../../../shared/workspace";
 import type {

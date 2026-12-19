@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { waitForNextRun, offerNextRun, writeCodexIdle, releaseChatProcess } from "../../server/codex-idle.ts";
 
 test("空闲满十分钟才回收，另一会话不能取走驻留进程", async t => {
-  const data = mkdtempSync(join(tmpdir(), "thindesk-idle-"));
+  const data = mkdtempSync(join(tmpdir(), "yoyodesk-idle-"));
   const run = join(data, "runs", "first");
   mkdirSync(run, { recursive: true });
   const controller = new AbortController();
@@ -27,7 +27,7 @@ test("空闲满十分钟才回收，另一会话不能取走驻留进程", async
 });
 
 test("一直驻留保留空闲进程，归档后可立即释放", async t => {
-  const data = mkdtempSync(join(tmpdir(), "thindesk-idle-"));
+  const data = mkdtempSync(join(tmpdir(), "yoyodesk-idle-"));
   const run = join(data, "runs", "archive");
   mkdirSync(run, { recursive: true });
   const controller = new AbortController();

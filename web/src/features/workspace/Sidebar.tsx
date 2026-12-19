@@ -26,7 +26,7 @@ import {
   AnimatedSidebarMenu,
   AnimatedSidebarMenuItem,
   AnimatedSidebarMenuButton,
-} from "@thindesk/ui";
+} from "@yoyodesk/ui";
 import {
   messageCountOf,
   isPersonal,
@@ -112,8 +112,8 @@ export function Sidebar(p: Props) {
       setSearch(true);
       if (p.collapsed) p.toggle();
     };
-    document.addEventListener("thindesk-search", show);
-    return () => document.removeEventListener("thindesk-search", show);
+    document.addEventListener("yoyodesk-search", show);
+    return () => document.removeEventListener("yoyodesk-search", show);
   }, [p.collapsed, p.toggle]);
   const activeSession = p.desk.sessions.find(s => s.id === p.active);
   const assistant = activeSession && isPersonal(activeSession);

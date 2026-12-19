@@ -5,10 +5,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { launchBrowser } from "../browser.mjs";
 
-const target = process.env.THINDESK_URL || "http://127.0.0.1:3781/";
+const target = process.env.YOYODESK_URL || process.env.THINDESK_URL || "http://127.0.0.1:3781/";
 const output =
   process.env.VISUAL_OUTPUT ||
-  join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "thindesk", "visual", "assistant-ui");
+  join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "yoyodesk", "visual", "assistant-ui");
 await mkdir(output, { recursive: true });
 const browser = await launchBrowser();
 try {

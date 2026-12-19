@@ -74,7 +74,7 @@ export class ImLogin {
           onFailure: failure,
         },
         {
-          source: "thindesk",
+          source: "yoyodesk",
           displayQrCodeToConsole: false,
           signal: abort.signal,
         },

@@ -20,18 +20,29 @@ export type OutgoingMessage = {
   error?: string;
 };
 
-// getRandomValues also works when ThinDesk is served over plain LAN HTTP.
+// getRandomValues also works when YoyoDesk is served over plain LAN HTTP.
 export function clientId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 let database: Promise<IDBDatabase> | undefined;
-function openOutbox() {
-  return database ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open("thindesk-outbox", 1);
+// Keep pending uploads and retries in the same store across upgrades and open tabs.
+async function connectOutbox() {
+  const existing = await indexedDB.databases?.();
+  const name = existing?.some(db => db.name === "yoyodesk-outbox") ||
+    (existing && !existing.some(db => db.name === "thindesk-outbox"))
+    ? "yoyodesk-outbox" : "thindesk-outbox";
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("messages", { keyPath: "id" });
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => { database = undefined; reject(req.error); };
+    req.onerror = () => reject(req.error);
+  });
+}
+function openOutbox() {
+  return database ??= connectOutbox().catch(error => {
+    database = undefined;
+    throw error;
   });
 }
 export async function savedMessages(): Promise<OutgoingMessage[]> {

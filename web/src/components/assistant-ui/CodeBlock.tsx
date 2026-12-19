@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ChatCodeBlock } from "@thindesk/ui";
+import { ChatCodeBlock } from "@yoyodesk/ui";
 import { copyText } from "../clipboard";
 import type { SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
 

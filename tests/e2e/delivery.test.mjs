@@ -11,15 +11,15 @@ import { launchBrowser } from '../browser.mjs';
 let root, url, server, browser;
 async function start() {
   server = spawn(process.execPath, ['--import', './tests/fixtures/go-fetch.mjs', 'server/index.ts'], { env: {
-    ...process.env, PORT: '0', HOST: '127.0.0.1', TMPDIR: root, THINDESK_DATA: root, THINDESK_PERSONAL_DIR: join(root,'assistant'),
-    THINDESK_RUN_LAUNCHER: 'process', CODEX_HOME: join(root,'codex'), PI_CODING_AGENT_DIR: join(root,'pi'),
-    THINDESK_CODEX: resolve('tests/fixtures/codex.mjs'), THINDESK_PI: resolve('tests/fixtures/pi.mjs'),
+    ...process.env, PORT: '0', HOST: '127.0.0.1', TMPDIR: root, YOYODESK_DATA: root, YOYODESK_PERSONAL_DIR: join(root,'assistant'),
+    YOYODESK_RUN_LAUNCHER: 'process', CODEX_HOME: join(root,'codex'), PI_CODING_AGENT_DIR: join(root,'pi'),
+    YOYODESK_CODEX: resolve('tests/fixtures/codex.mjs'), YOYODESK_PI: resolve('tests/fixtures/pi.mjs'),
   }, stdio: ['ignore','pipe','inherit'] });
   url = String((await once(server.stdout,'data'))[0]).trim();
 }
 async function stop() { const closed = once(server,'exit'); server.kill(); await closed; }
 before(async () => {
-  root = await mkdtemp(join(tmpdir(),'thindesk-delivery-')); await writeFile(join(root,'codex-idle-minutes'),'0');
+  root = await mkdtemp(join(tmpdir(),'yoyodesk-delivery-')); await writeFile(join(root,'codex-idle-minutes'),'0');
   await start(); browser = await launchBrowser();
 });
 after(async () => { await browser?.close(); if (server) await stop(); await rm(root,{recursive:true,force:true}); });

@@ -45,7 +45,7 @@ export function CliResources({ workspace }: { workspace?: string }) {
       <Button disabled={busy} aria-pressed={agent === "pi"} onClick={() => setAgent("pi")}>Pi</Button>
       <Button variant="ghost" disabled={busy} onClick={() => refresh(n => n + 1)}>重新读取 CLI</Button>
     </div></header>
-    <p>{data?.notice || "由 CLI 提供技能清单、管理原生配置；不使用 ThinDesk 独立资源库。"}</p>
+    <p>{data?.notice || "由 CLI 提供技能清单、管理原生配置；不使用 YoyoDesk 独立资源库。"}</p>
     {workspace && <small>读取项目：{workspace}；添加 MCP 默认保存用户级配置。</small>}
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">正在读取 CLI 资源…</p>}

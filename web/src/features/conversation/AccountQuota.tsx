@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton, PercentIndicator } from "@thindesk/ui";
+import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger, MotionButton, PercentIndicator } from "@yoyodesk/ui";
 import type { QuotaWindow } from "../../../../shared/quota";
 import { useComposerOptions } from "./AssistantProvider";
 

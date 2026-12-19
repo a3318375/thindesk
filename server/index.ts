@@ -23,7 +23,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { homedir } from "node:os";
+import { deskDirectory, deskEnv } from "./environment.ts";
 import { isAbsolute, normalize, join, resolve, sep, extname, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -41,8 +41,7 @@ import { moveWithin, orderedSessions } from "../shared/sidebar-order.ts";
 import { agents } from "./agents.ts";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
-const dataDirectory =
-  process.env.THINDESK_DATA || join(homedir(), ".local/share/thindesk");
+const dataDirectory = deskDirectory();
 mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(join(dataDirectory, "workspace.sqlite"));
 db.exec(
@@ -92,7 +91,7 @@ if (!read.get(id)) {
 const deskStore = new DeskStore(db);
 const receipts = webMessageReceipts(db);
 const getDesk = (): Desk => deskStore.get();
-const personalDirectory = resolve(process.env.THINDESK_PERSONAL_DIR || join(dataDirectory, "personal-assistant"));
+const personalDirectory = resolve(deskEnv("PERSONAL_DIR") || join(dataDirectory, "personal-assistant"));
 function personalSession(state: Desk): Session {
   let session = state.sessions.find(item => item.id === PERSONAL_SESSION_ID);
   mkdirSync(personalDirectory, { recursive: true, mode: 0o700 });

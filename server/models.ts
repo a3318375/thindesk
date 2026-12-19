@@ -1,3 +1,4 @@
+import { deskEnv } from "./environment.ts";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { agents } from "./agents.ts";
@@ -7,7 +8,7 @@ const exec = promisify(execFile);
 
 async function codexModels(): Promise<AgentModels> {
   const agent = agents.find((agent) => agent.name === "Codex CLI")!;
-  const binary = process.env.THINDESK_CODEX || agent.executable;
+  const binary = deskEnv("CODEX") || agent.executable;
   let configured = "", configuredEffort: string | undefined;
   const models: AgentModel[] = [{ id: "", name: "CLI 默认模型" }];
   if (!binary) return { id: "codex", name: "Codex", available: false, models };
@@ -85,7 +86,7 @@ async function codexModels(): Promise<AgentModels> {
     write({
       id: 1,
       method: "initialize",
-      params: { clientInfo: { name: "thindesk-models", version: "1" } },
+      params: { clientInfo: { name: "yoyodesk-models", version: "1" } },
     });
   });
 }
@@ -139,7 +140,7 @@ async function piDefaultModel(binary: string): Promise<string | undefined> {
 }
 async function piModels(): Promise<AgentModels> {
   const binary =
-    process.env.THINDESK_PI ||
+    deskEnv("PI") ||
     agents.find((agent) => agent.name === "Pi CLI")?.executable;
   const models: AgentModel[] = [{ id: "", name: "CLI 默认模型" }];
   if (!binary) return { id: "pi", name: "Pi", available: false, models };
@@ -206,7 +207,7 @@ export function modelCapabilities(agent: string, model: string) {
     const entry = group?.models.find(m => m.id === (model || group.defaultModel));
     return { levels: entry?.efforts || [], defaultEffort: entry?.defaultEffort };
   }) : new Promise<{ levels: string[]; defaultEffort?: string }>((resolve, reject) => {
-    const binary = process.env.THINDESK_PI || agents.find(a => a.name === "Pi CLI")?.executable;
+    const binary = deskEnv("PI") || agents.find(a => a.name === "Pi CLI")?.executable;
     if (!binary) return reject(Error("服务器未找到 Pi"));
     const child = spawn(binary, ["--mode", "rpc", "--offline", "--no-session", ...(model ? ["--model", model] : [])], { stdio: ["pipe", "pipe", "ignore"] });
     let done = false, buffer = "", current: string | undefined;

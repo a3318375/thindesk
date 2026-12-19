@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { ImageGeneration } from "@thindesk/ui";
+import { ImageGeneration } from "@yoyodesk/ui";
 import type { Message } from "../../../../shared/workspace";
 import { AttachmentViewer } from "./AttachmentViewer";
 import { ProjectImageSession } from "./ChatImage";

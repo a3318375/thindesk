@@ -63,8 +63,8 @@ export class WeixinAdapter implements ImAdapter {
         body: {
           ...body,
           base_info: {
-            channel_version: "thindesk-weixin/1.0",
-            bot_agent: "ThinDesk",
+            channel_version: "yoyodesk-weixin/1.0",
+            bot_agent: "YoyoDesk",
           },
         },
         headers: {
@@ -190,7 +190,7 @@ export class WeixinAdapter implements ImAdapter {
         msg: {
           from_user_id: "",
           to_user_id: message.context.chatId,
-          client_id: "thindesk-" + message.id,
+          client_id: "yoyodesk-" + message.id,
           message_type: 2,
           message_state: 2,
           context_token: message.context.contextToken,

@@ -1,13 +1,13 @@
-# ThinDesk 项目开发守则（Codex / Pi 共用）
+# YoyoDesk 项目开发守则（Codex / Pi 共用）
 
-ThinDesk 是**个人内网的 Agent 对话工作台**：用户在浏览器里围绕项目与 Codex 或 Pi 持续对话，查看真实执行过程和结果。开发这个仓库的 Agent 负责维护工作台；产品里的「个人助手」是另一个工作目录中的独立会话。本文件不是个人助手的人设，也不存放设备资料、个人偏好或账号配置。
+YoyoDesk 是**个人内网的 Agent 对话工作台**：用户在浏览器里围绕项目与 Codex 或 Pi 持续对话，查看真实执行过程和结果。开发这个仓库的 Agent 负责维护工作台；产品里的「个人助手」是另一个工作目录中的独立会话。本文件不是个人助手的人设，也不存放设备资料、个人偏好或账号配置。
 
 先读 `README.md`，再读 `docs/architecture.md`、`docs/handoff.md`。最近一次审查记录见 `docs/review.md`。以代码和现场状态为准；不要把历史聊天中的“已完成”当作验证结果。
 
 ## 产品约定
 
 - 围绕「发消息 → 执行 → 必要时提问或授权 → 看结果 → 续聊」设计。不加登录、多租户或访客隔离；保留文件预览和本轮 diff，不把工作台扩成文件编辑器、Git 客户端或通用运维面板。
-- CLI 负责模型调用、工具执行、原生会话和上下文压缩；ThinDesk 负责选择运行器、持久排队、转交请求和展示真实回执。不要为了两个 CLI 看起来一致而虚构能力。
+- CLI 负责模型调用、工具执行、原生会话和上下文压缩；YoyoDesk 负责选择运行器、持久排队、转交请求和展示真实回执。不要为了两个 CLI 看起来一致而虚构能力。
 - 切换 Codex／Pi 按消息生效，不改变所在项目或网页会话。同一运行器续用原生会话；跨运行器用已保存的对话正文建立新的原生会话，不承诺转移工具状态或重放旧附件。
 - 界面开发遵循 [界面规范](docs/ui.md)。聊天页的视觉基准是 beUI 官方 Chat App 示例；assistant-ui 提供会话运行时与无样式原语。迁移前已有的 Elements 属于当前实现。
 - 保持目前项目／最近会话、输入框权限在左、模型在右的布局。
@@ -29,8 +29,8 @@ ThinDesk 是**个人内网的 Agent 对话工作台**：用户在浏览器里围
 
 ## 运行与数据
 
-- 本机部署入口见本地 `.local/deployment.md`，服务 `thindesk.service`。数据在 `~/.local/share/thindesk/`，不在项目内。
-- **当前开发 Agent 可能就在 thindesk.service 的 cgroup 中。重启会终止自己。** 先看 `/proc/self/cgroup`；如果属于该服务，使用独立 systemd transient worker，等当前回答及其他任务结束、可执行队列清空后再重载，并记录 HTTP 检查结果。不要用同一 cgroup 下的 nohup 代替。
+- 本机部署入口见本地 `.local/deployment.md`，服务 `yoyodesk.service`。数据在 `~/.local/share/yoyodesk/`，不在项目内。
+- **当前开发 Agent 可能就在 yoyodesk.service 的 cgroup 中。重启会终止自己。** 先看 `/proc/self/cgroup`；如果属于该服务，使用独立 systemd transient worker，等当前回答及其他任务结束、可执行队列清空后再重载，并记录 HTTP 检查结果。不要用同一 cgroup 下的 nohup 代替。
 - 常规检查只输出字段白名单，不打印机器人凭据、配置全文或 cc-connect 管理状态原文。
 - 系统／设备运维先按本机运维手册的入口和对应页面核对；手册仓库未经用户授权不得修改、commit 或 push。
 - Git 提交前检查暂存区，排除本机部署信息、运行记录和凭据。

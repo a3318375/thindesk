@@ -1,3 +1,4 @@
+import { deskEnv } from "./environment.ts";
 import { recordSubagent } from "./codex-subagents.ts";
 import { codexInteraction } from "./interactions.ts";
 import { fileChangeStats } from "../shared/activities.ts";
@@ -12,7 +13,7 @@ import { steerProgress, type AgentTurnOptions, type AgentControl, type SteerCall
 
 export function runCodex(o: AgentTurnOptions, runDirectory: string, previous?: CodexProcess, park?: (process: CodexProcess) => void) {
   const binary =
-    process.env.THINDESK_CODEX ||
+    deskEnv("CODEX") ||
     agents.find((a) => a.name === "Codex CLI")?.executable;
   if (!binary) throw Error("服务器未找到 Codex CLI");
   const requested = o.model || "";
@@ -20,7 +21,7 @@ export function runCodex(o: AgentTurnOptions, runDirectory: string, previous?: C
   const model = go ? requested.slice("opencode-go/".length) : requested || undefined;
   const providerArgs: string[] = [];
   if (go) {
-    const pi = process.env.THINDESK_PI || agents.find(agent => agent.name === "Pi CLI")?.executable;
+    const pi = deskEnv("PI") || agents.find(agent => agent.name === "Pi CLI")?.executable;
     if (!pi) throw Error("OpenCode Go 需要通过 Pi 读取已配置的凭据");
     providerArgs.push(
       "-c", 'model_provider="opencode-go"',
@@ -119,7 +120,7 @@ export function runCodex(o: AgentTurnOptions, runDirectory: string, previous?: C
       );
     }
     if (o.prompt) text(o.prompt);
-    if (o.files.length) temp = mkdtempSync(join(tmpdir(), "thindesk-input-"));
+    if (o.files.length) temp = mkdtempSync(join(tmpdir(), "yoyodesk-input-"));
     o.files.forEach((file, index) => {
       const path = join(
         temp,
@@ -406,14 +407,14 @@ export function runCodex(o: AgentTurnOptions, runDirectory: string, previous?: C
     if (connection.model) reportModel(connection.model, connection.effort);
     startTurn();
   } else request(initId, "initialize", {
-    clientInfo: { name: "codex", title: "ThinDesk", version: "1" },
+    clientInfo: { name: "codex", title: "YoyoDesk", version: "1" },
   });
   const control: AgentControl = Object.assign(cancel, {
     steer(input: SteerInput, done: SteerCallback) {
       if (closed || cancelled || !turn) return done(false, "当前没有可接收补充的活动轮次");
       const id = ++connection.sequence;
       const parts: object[] = [{ type: "text", text: input.text, text_elements: [] }];
-      if (input.files.length) temp ||= mkdtempSync(join(tmpdir(), "thindesk-input-"));
+      if (input.files.length) temp ||= mkdtempSync(join(tmpdir(), "yoyodesk-input-"));
       for (const [index, file] of input.files.entries()) {
         const path = join(temp, `steer-${id}-${index}-` + basename(file.name).replaceAll("\0", "_"));
         writeFileSync(path, file.bytes, { mode: 0o600 });

@@ -52,11 +52,11 @@
 
 驻留时间由服务端保存。个人助手和项目共用设置，各自从任务结束计时。默认 10 分钟，可选立即释放、5、10、30、60 分钟或一直驻留。修改时按已空闲的时长重新计算。正在运行或等待审批的轮次继续执行。已归档或删除的聊天释放空闲进程。归档不取消已排队的工作；在归档期间接管或启动的每一轮都带释放标记，不再驻留。
 
-生产使用用户级 systemd transient service（THINDESK_RUN_LAUNCHER=systemd）；测试使用 detached 子进程。原子快照和控制消息保存在数据目录 runs/<runId>/；当前没有自动清理历史运行快照的策略，按轮保留以便恢复。JSONL 必须仅按 LF 分帧，不能使用会切分 U+2028／U+2029 的 readline。
+生产使用用户级 systemd transient service（YOYODESK_RUN_LAUNCHER=systemd）；测试使用 detached 子进程。原子快照和控制消息保存在数据目录 runs/<runId>/；当前没有自动清理历史运行快照的策略，按轮保留以便恢复。JSONL 必须仅按 LF 分帧，不能使用会切分 U+2028／U+2029 的 readline。
 
 ## 前端边界
 
-- `packages/ui` 是 npm workspace 中的私有源码包。前端通过 `@thindesk/ui` 使用聊天外壳、消息、输入、活动、计划和问答。包内组件只接收数据和回调。
+- `packages/ui` 是 npm workspace 中的私有源码包。前端通过 `@yoyodesk/ui` 使用聊天外壳、消息、输入、活动、计划和问答。包内组件只接收数据和回调。
 - `app/main.tsx` 装配 beUI ChatApp、侧栏与主区域，并合并请求和 SSE 状态。
 - `features/workspace/`：Projects／Recent 用 AISidebar 渲染资源行和操作菜单，连接真实项目与会话。
 - `features/composer/`：输入、权限、模型、命令和逐模型思考强度；`components/assistant-ui/elements/message-queue.tsx` 采用官方 Message Queue 的编号列表和队列原语，连接持久队列的补充、取消和恢复操作。
@@ -79,7 +79,7 @@
 
 项目显示与排序保存在工作台元数据中。`workspaces` 保存项目顺序，`archivedWorkspaces` 记录隐藏的项目路径，`workspaceSessionOrder` 按项目路径保存手动排列的会话 ID。调整可见项目顺序时保留已归档项目的位置。服务端校验会话和拖放目标属于同一项目，不修改会话、原生线程、消息和队列。浏览器在展示时过滤已归档项目，发件箱仍使用完整的工作台摘要。「最近」的手动顺序沿用浏览器本地存储。
 
-SQLite：`~/.local/share/thindesk/workspace.sqlite`。`desks` 的 `personal` 行保存小型元数据及会话顺序（storageVersion=2）；`desk_sessions` 保存不含消息的会话信息，`desk_messages` 保存带顺序的独立消息；`files` 保存上传 BLOB；`web_message_receipts` 仅保存已处理的网页提交 ID 对，不复制正文或附件，不随队列项清理；IM 使用 `im_bots`、`im_routes`、`im_inbox`、`im_cursors`、`im_outbox`。
+SQLite：`~/.local/share/yoyodesk/workspace.sqlite`。`desks` 的 `personal` 行保存小型元数据及会话顺序（storageVersion=2）；`desk_sessions` 保存不含消息的会话信息，`desk_messages` 保存带顺序的独立消息；`files` 保存上传 BLOB；`web_message_receipts` 仅保存已处理的网页提交 ID 对，不复制正文或附件，不随队列项清理；IM 使用 `im_bots`、`im_routes`、`im_inbox`、`im_cursors`、`im_outbox`。
 
 | 接口 | 用途 |
 | --- | --- |
@@ -110,7 +110,7 @@ Codex 的 `imageGeneration` 开始事件驱动聊天里的生成卡。完成事�
 
 ## 原生交互与配置
 
-ThinDesk 启动 Codex app-server 的进程参数启用 `features.multi_agent_v2`。`server/codex-subagents.ts` 将父线程的 `collabAgentToolCall` 与 `subAgentActivity` 按子线程 ID 归并到本轮 activity，区分派发状态和子线程结果。模型和强度分别保留请求值与实际值。工作台流只发卡片摘要，展开时从单条消息接口读取完整委托和结果。重新打开会话沿用同一份持久化记录。
+YoyoDesk 启动 Codex app-server 的进程参数启用 `features.multi_agent_v2`。`server/codex-subagents.ts` 将父线程的 `collabAgentToolCall` 与 `subAgentActivity` 按子线程 ID 归并到本轮 activity，区分派发状态和子线程结果。模型和强度分别保留请求值与实际值。工作台流只发卡片摘要，展开时从单条消息接口读取完整委托和结果。重新打开会话沿用同一份持久化记录。
 
 Codex 异步选择题由 agentMessage 的 delivery 和 questions 识别。选择卡随消息保存，回复与入队在同一事务提交。原轮仍在执行时可作为补充，原轮已结束时可续聊。消息卡接管对应的提问正文，已答回执仅显示选择。提交卡片答案时，被打断的半截正文从后续输出移除。
 

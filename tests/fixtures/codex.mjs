@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-const home = process.env.CODEX_HOME || process.env.THINDESK_DATA;
+const home = process.env.CODEX_HOME || process.env.YOYODESK_DATA;
 const resourcesFile = home && join(home, "fixture-resources.json");
 const resources = () => { try { return JSON.parse(readFileSync(resourcesFile,"utf8")); } catch { return { enabled: true, servers: {} }; } };
 const saveResources = value => { mkdirSync(home,{recursive:true});writeFileSync(resourcesFile,JSON.stringify(value)); };

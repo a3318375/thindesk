@@ -4,7 +4,7 @@ import {
   ChatAppHeader,
   MotionButton,
   type MessageScrollerControls,
-} from "@thindesk/ui";
+} from "@yoyodesk/ui";
 import { DocumentLinks } from "../features/panels/DocumentPreview";
 import { clientId, hasPendingTurn, hasReceipt, useMessageOutbox, type OutgoingMessage } from "../api/messageOutbox";
 import { reconcileDesk } from "../api/reconcileDesk";
@@ -368,7 +368,7 @@ function App() {
             break;
           }
           if (mobile) setDrawer(true);
-          document.dispatchEvent(new Event("thindesk-search"));
+          document.dispatchEvent(new Event("yoyodesk-search"));
           break;
       }
     };
@@ -604,7 +604,7 @@ function App() {
               >
                 {!hasMessages && (
                   <ChatAppHeader
-                    title={personal && current ? <PersonalHeading session={current} /> : endfield && activeFolder ? workspaceName(desk, activeFolder) : "ThinDesk"}
+                    title={personal && current ? <PersonalHeading session={current} /> : endfield && activeFolder ? workspaceName(desk, activeFolder) : "YoyoDesk"}
                     toggleLabel={toggleLabel}
                     actions={headerActions}
                   />

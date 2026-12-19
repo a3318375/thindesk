@@ -1,8 +1,8 @@
-# ThinDesk
+# YoyoDesk
 
-ThinDesk 是一个自托管的 Codex 和 Pi 网页工作台。你可以在电脑上发起任务，换到手机查看执行日志、回答提问，再回到原会话继续做。CLI 在服务器上运行，浏览器关掉后，已经交给服务器的任务仍会继续。
+YoyoDesk 是一个自托管的 Codex 和 Pi 网页工作台。你可以在电脑上发起任务，换到手机查看执行日志、回答提问，再回到原会话继续做。CLI 在服务器上运行，浏览器关掉后，已经交给服务器的任务仍会继续。
 
-**适合个人使用。** ThinDesk 没有登录和多用户隔离。能访问工作台的人可以查看会话，并在你授予的权限内让 CLI 操作服务器文件。默认只监听本机，请勿直接暴露到公网。
+**适合个人使用。** YoyoDesk 没有登录和多用户隔离。能访问工作台的人可以查看会话，并在你授予的权限内让 CLI 操作服务器文件。默认只监听本机，请勿直接暴露到公网。
 
 [快速开始](#快速开始) · [项目与个人助手](#项目与个人助手) · [运行与配置](#运行与配置) · [开发与测试](#开发与测试)
 
@@ -12,11 +12,11 @@ ThinDesk 是一个自托管的 Codex 和 Pi 网页工作台。你可以在电脑
 
 ## 快速开始
 
-准备好 Node.js 24 和 npm。在运行 ThinDesk 的系统用户下，先安装并配置好 Codex CLI 或 Pi CLI，确认至少一个能在终端正常对话。
+准备好 Node.js 24 和 npm。在运行 YoyoDesk 的系统用户下，先安装并配置好 Codex CLI 或 Pi CLI，确认至少一个能在终端正常对话。
 
 ```bash
-git clone https://github.com/a3318375/thindesk.git
-cd thindesk
+git clone https://github.com/a3318375/yoyodesk.git
+cd yoyodesk
 npm ci
 npm run build
 npm start
@@ -73,12 +73,14 @@ npm start
 | 环境变量 | 默认值或用途 |
 | --- | --- |
 | `HOST` / `PORT` | `127.0.0.1` / `3781` |
-| `THINDESK_DATA` | 默认使用 `~/.local/share/thindesk/`，保存 SQLite 数据库、附件和运行记录 |
-| `THINDESK_PERSONAL_DIR` | 默认使用数据目录下的 `personal-assistant/` |
-| `THINDESK_CODEX` / `THINDESK_PI` | 可显式指定对应 CLI 的可执行文件路径 |
+| `YOYODESK_DATA` | 默认使用 `~/.local/share/yoyodesk/`，保存 SQLite 数据库、附件和运行记录 |
+| `YOYODESK_PERSONAL_DIR` | 默认使用数据目录下的 `personal-assistant/` |
+| `YOYODESK_CODEX` / `YOYODESK_PI` | 可显式指定对应 CLI 的可执行文件路径 |
 | `CODEX_HOME` / `PI_CODING_AGENT_DIR` | 对应 CLI 的配置目录，默认分别为 `~/.codex` 和 `~/.pi/agent` |
 
-**模型与额度**　要使用 OpenCode Go，先在 Pi 中配置该供应商。ThinDesk 通过 Pi 读取凭据，再获取可用的聊天模型。调整供应商设置后，在「添加模型」窗口点刷新。支持快速模式的 Codex 模型会在输入框显示闪电按钮，启用后可能消耗更多额度。
+**从 ThinDesk 升级**　原有的 `THINDESK_*` 配置继续生效，同名的 `YOYODESK_*` 配置优先。未指定数据目录时，若新目录没有数据库，工作台会继续读取旧目录中的 `workspace.sqlite`。迁移时请先停服并备份整个数据目录。保留原访问地址，可继续使用浏览器里的草稿和待发消息。
+
+**模型与额度**　要使用 OpenCode Go，先在 Pi 中配置该供应商。YoyoDesk 通过 Pi 读取凭据，再获取可用的聊天模型。调整供应商设置后，在「添加模型」窗口点刷新。支持快速模式的 Codex 模型会在输入框显示闪电按钮，启用后可能消耗更多额度。
 
 <details>
 <summary>查看模型选择示例</summary>
@@ -103,7 +105,7 @@ npm start
 | `npm run dev:beui` | 单独运行仓库中的 beUI 示例 |
 | `npm run build` | 检查 TypeScript 类型并构建前端 |
 | `npm test` | 使用临时数据库、CLI 和 IM 协议替身运行回归测试，浏览器用例需要 Playwright 对应的 Chromium |
-| `npm run test:visual` | 访问运行中的实例并截图。用 `THINDESK_URL` 指向演示实例，用 `VISUAL_OUTPUT` 指定输出目录 |
+| `npm run test:visual` | 访问运行中的实例并截图。用 `YOYODESK_URL` 指向演示实例，用 `VISUAL_OUTPUT` 指定输出目录 |
 
 开发前请阅读 [AGENTS.md](AGENTS.md)。另见[架构与代码地图](docs/architecture.md)、[界面规范](docs/ui.md)、[接手与部署说明](docs/handoff.md)和[审查记录](docs/review.md)。
 

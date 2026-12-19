@@ -4,7 +4,7 @@ import { EffortPicker } from "../../components/assistant-ui/EffortPicker";
 import { MessageQueue } from "../../components/assistant-ui/elements/message-queue";
 import { ModelPicker } from "../../components/assistant-ui/ModelPicker";
 import { ComposerAttachments } from "../../components/assistant-ui/ComposerAttachments";
-import { MotionButton, PromptInput } from "@thindesk/ui";
+import { MotionButton, PromptInput } from "@yoyodesk/ui";
 import { Button as ActionButton, SectionTitle, Textarea } from "@endfield-ui/react";
 import { ArrowUpRight, Plus, Square, Mic, Zap } from "lucide-react";
 import { useSkin } from "../../app/skin";

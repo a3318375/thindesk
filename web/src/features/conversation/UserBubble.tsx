@@ -1,4 +1,4 @@
-import { Message as ChatMessage, MessageAvatar, MessageBubble, MessageBubbleContent, MessageContent, MessageHeader } from "@thindesk/ui";
+import { Message as ChatMessage, MessageAvatar, MessageBubble, MessageBubbleContent, MessageContent, MessageHeader } from "@yoyodesk/ui";
 import { User } from "lucide-react";
 import { RetrySend } from "../../components/RetrySend";
 import type { OutgoingMessage } from "../../api/messageOutbox";

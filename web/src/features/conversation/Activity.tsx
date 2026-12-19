@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { MessageBubble, MessageBubbleContent, ThinkingShimmer } from "@thindesk/ui";
+import { MessageBubble, MessageBubbleContent, ThinkingShimmer } from "@yoyodesk/ui";
 import { RunLog } from "./RunLog";
 import { MessageMarkdown } from "./MessageMarkdown";
 import { liveCommentary, type Message } from "../../../../shared/workspace";

@@ -1,3 +1,4 @@
+import { deskEnv } from "./environment.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { agents } from "./agents.ts";
@@ -5,7 +6,7 @@ import { agents } from "./agents.ts";
 const exec = promisify(execFile);
 
 export async function fetchGoResource(resource: "models" | "usage") {
-  const pi = process.env.THINDESK_PI || agents.find(agent => agent.name === "Pi CLI")?.executable;
+  const pi = deskEnv("PI") || agents.find(agent => agent.name === "Pi CLI")?.executable;
   if (!pi) throw Error("未找到 Pi CLI");
   const { stdout } = await exec(pi, ["auth", "print-api-key", "--provider", "opencode-go"], { timeout: 5000 });
   const key = stdout.trim();

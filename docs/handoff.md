@@ -4,7 +4,7 @@
 
 ## 已确认的方向
 
-- ThinDesk 是个人内网 Agent Web 工作台；Codex 和 Pi 都是真实运行器。
+- YoyoDesk 是个人内网 Agent Web 工作台；Codex 和 Pi 都是真实运行器。
 - 聊天主页采用 [beUI Chat App 基准](ui.md)。展示组件位于 `packages/ui`，发送、草稿、附件和队列继续通过 assistant-ui 对接。项目和最近会话使用 AISidebar 的资源行和行尾菜单。工具、代码、差异与授权分别接入 RunLog、CodeBlock、FileDiff 和 ToolApproval。终端、文件树、队列和子代理任务卡保留现有功能。完整上游示例可通过 `npm run dev:beui` 对照。
 - 近期只实现运行器给出的本轮差异。Pi 不装 diff 插件；不追踪所有 shell／write 修改，不提供假撤销。
 - QQ 联调暂停。微信暂不测试。已有授权不代表可以在无关开发中向 IM 发测试消息。
@@ -38,7 +38,7 @@
 
 本地 Codex、Pi 替身及浏览器已验证不同会话的消息、草稿和队列隔离，覆盖改名、固定头像、窄屏切换、重启保留空会话和项目会话移入移回。本次未联调真实 IM。
 
-带 IM 标记的原会话使用固定会话 ID `personal-assistant`。默认工作目录为 `$THINDESK_DATA/personal-assistant`，可通过 `THINDESK_PERSONAL_DIR` 指定。首次打开或收到消息时创建，不登记到项目列表。旧项目对话保留在原处。个人助手沿用全局守则，本次没有创建专属提示词或修改运维手册。
+带 IM 标记的原会话使用固定会话 ID `personal-assistant`。默认工作目录为 `$YOYODESK_DATA/personal-assistant`，可通过 `YOYODESK_PERSONAL_DIR` 指定。首次打开或收到消息时创建，不登记到项目列表。旧项目对话保留在原处。个人助手沿用全局守则，本次没有创建专属提示词或修改运维手册。
 
 设置中的 IM 仅配置渠道连接。QQ、微信和 Telegram 入站仅与带 IM 标记的网页会话共用队列、运行器和历史。回复跟随该轮入站路由和原消息上下文，网页轮次不投递。混合来源不能合并到一个 IM 轮次，输入中提示及 /stop 也仅适用于发起该轮的聊天。升级时旧同步规则下未完成的投递标为已取消。历史路由在下一条来信时转向个人助手。服务端保留现有机器人启用状态。
 
@@ -52,12 +52,12 @@
 | --- | --- |
 | 工作目录 | 项目检出目录 |
 | 入口 | 本地默认为 `http://127.0.0.1:3781/`，部署时使用配置的监听地址 |
-| 服务 | `thindesk.service`，由部署用户运行 |
-| 数据库 | `~/.local/share/thindesk/workspace.sqlite` |
+| 服务 | `yoyodesk.service`，由部署用户运行 |
+| 数据库 | `~/.local/share/yoyodesk/workspace.sqlite` |
 | Pi 原生会话 | 数据目录下 `pi-sessions/` |
 | Codex 原生状态 | `CODEX_HOME` 或 `~/.codex/` |
 | 测试示例 | 测试夹具单独注入；生产工作台不自动生成示例。保留旧库中曾用示例路径执行的会话的目录兼容逻辑 |
-| 研究／截图／备份 | `~/.local/state/thindesk/`，不属于源码依赖 |
+| 研究／截图／备份 | `~/.local/state/yoyodesk/`，不属于源码依赖 |
 | 代码版本管理 | Git，默认分支为 `main` |
 
 `npm run build` 同时执行 strict TypeScript 检查和 Vite 构建。`npm test` 启动临时 SQLite、服务、独立运行器和 Chromium，使用 `tests/fixtures/codex.mjs`／`pi.mjs` 替代真实运行器。IM 测试使用本地 HTTP 与 QQ SDK 替身，不访问账号。
@@ -81,12 +81,12 @@ node --test tests/e2e/im.test.mjs tests/e2e/im-adapters.test.mjs tests/e2e/im-in
 
 ## 重新部署与保护数据
 
-1. 先读系统运维知识手册；确认 `systemctl show thindesk.service -p MainPID` 和 `/proc/self/cgroup`。
+1. 先读系统运维知识手册；确认 `systemctl show yoyodesk.service -p MainPID` 和 `/proc/self/cgroup`。
 2. 构建通过，按改动完成测试；备份需要改写的数据，用 SQLite backup API 获取一致副本，避免只复制正在写入的主文件而遗漏 WAL。首次升级分表存储前必须备份；旧版代码不能直接读取 storageVersion=2 的元数据，回滚需要恢复升级前数据库。
 本次网页提交回执为增量建表，不改写历史正文。旧版已经取消且无任何记录的提交无法追溯；新版本处理过的提交和取消受回执保护。
 
 3. 静态文件从 `dist/` 提供；后端 TS 变更需要重载 Node 服务。
-4. 如果自己属于 thindesk.service，不直接重启。使用服务外的 systemd transient worker，等待所有 session 无 running、无未暂停队列，并再次确认空闲后重载；重载后检查 HTTP 和服务日志。
+4. 如果自己属于 yoyodesk.service，不直接重启。使用服务外的 systemd transient worker，等待所有 session 无 running、无未暂停队列，并再次确认空闲后重载；重载后检查 HTTP 和服务日志。
 5. 不把任何渠道凭据写进项目文档或输出。尤其不要直接打印 cc-connect 管理状态原文，它可能含 token。
 
 前一轮差异功能和本轮审查若连续进行，独立空闲重载 worker 可能仍在等待当前回答结束。检查其状态，不重复排多个重启；不能在没有结果时声称后端已加载最新版。

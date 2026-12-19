@@ -1,3 +1,4 @@
+import { deskEnv } from "./environment.ts";
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
@@ -99,7 +100,7 @@ export async function addNativeUsage(
   root = join(homedir(), ".codex", "sessions"),
 ): Promise<InsightsData> {
   if (
-    process.env.THINDESK_CODEX &&
+    deskEnv("CODEX") &&
     root === join(homedir(), ".codex", "sessions")
   )
     return data;

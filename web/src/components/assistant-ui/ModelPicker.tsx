@@ -2,7 +2,7 @@ import {
   MorphPopover,
   MorphPopoverTrigger,
   MorphPopoverContent,
-} from "@thindesk/ui";
+} from "@yoyodesk/ui";
 import {
   Search,
   Check,
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type RefObject, type KeyboardEvent } from "react";
 import { useAui } from "@assistant-ui/react";
-import { MotionButton } from "@thindesk/ui";
+import { MotionButton } from "@yoyodesk/ui";
 import { useComposerOptions } from "../../features/conversation/AssistantProvider";
 import type {
   AgentId,

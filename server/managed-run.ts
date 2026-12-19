@@ -1,3 +1,4 @@
+import { deskEnv } from "./environment.ts";
 import { offerNextRun } from "./codex-idle.ts";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, linkSync, unlinkSync } from "node:fs";
@@ -48,16 +49,16 @@ export function managedRun(
   if (!attach && !existsSync(join(directory, "snapshot.json"))) {
     const { files, history, ...rest } = options;
     const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-      /^(PATH|HOME|TMPDIR|XDG_STATE_HOME|CODEX_HOME|PI_CODING_AGENT_DIR|THINDESK_CODEX|THINDESK_PI|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|NODE_EXTRA_CA_CERTS)$/i.test(key)));
+      /^(PATH|HOME|TMPDIR|XDG_STATE_HOME|CODEX_HOME|PI_CODING_AGENT_DIR|(?:YOYODESK|THINDESK)_(?:CODEX|PI)|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|NODE_EXTRA_CA_CERTS)$/i.test(key)));
     writeFileSync(inputFile, JSON.stringify({ agent, environment, options: {
       ...rest, history: options.thread ? [] : history.map(({ role, text }) => ({ role, text })),
       files: files.map(f => ({ name: f.name, base64: f.bytes.toString("base64") })),
     } }), { mode: 0o600 });
     const startCold = () => {
       const worker = fileURLToPath(new URL("./turn-worker.ts", import.meta.url));
-      const systemd = process.env.THINDESK_RUN_LAUNCHER === "systemd";
+      const systemd = deskEnv("RUN_LAUNCHER") === "systemd";
       const child = systemd
-        ? spawn("systemd-run", ["--user", "--quiet", "--collect", "--property=Type=exec", "--unit=thindesk-turn-" + runId, "--working-directory=" + process.cwd(), process.execPath, worker, directory], {
+        ? spawn("systemd-run", ["--user", "--quiet", "--collect", "--property=Type=exec", "--unit=yoyodesk-turn-" + runId, "--working-directory=" + process.cwd(), process.execPath, worker, directory], {
             env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid!()}/bus` }, stdio: "ignore",
           })
         : spawn(process.execPath, [worker, directory], { detached: true, stdio: "ignore" });
